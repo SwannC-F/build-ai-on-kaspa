@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAG Weekly</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f5f7fa; --card: #ffffff; --ink: #0f1d2b; --muted: #5a6b7b; --line: #dde4ec;
+  --cobalt: #2547d0; --cobalt-soft: #e7ecfd; --amber: #b86b00; --amber-soft: #fdf1de;
+  --display: "Space Grotesk", Arial, sans-serif; --body: "IBM Plex Sans", -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 var(--body); }
+.fiction { background: var(--ink); color: #fff; text-align: center; font: 500 12px/1 var(--mono); padding: 9px 16px; letter-spacing: .04em; }
+.fiction b { color: #ffd38a; }
+header { max-width: 980px; margin: 0 auto; padding: 28px 24px 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { font: 700 30px/1 var(--display); letter-spacing: -.02em; }
+.brand span { color: var(--cobalt); }
+nav { display: flex; gap: 18px; font-size: 14px; color: var(--muted); }
+.hero { max-width: 980px; margin: 0 auto; padding: 28px 24px 8px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; align-items: end; }
+.hero h1 { font: 700 clamp(28px, 4vw, 42px)/1.08 var(--display); margin: 0; letter-spacing: -.02em; text-wrap: balance; }
+.hero p { color: var(--muted); margin: 10px 0 0; max-width: 52ch; }
+.dag { width: 100%; height: auto; }
+.section { max-width: 980px; margin: 0 auto; padding: 24px; }
+.label { font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+.free { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.free article { border-top: 2px solid var(--ink); padding-top: 12px; }
+.free h3, .report h3 { font: 600 17px/1.3 var(--display); margin: 0 0 6px; }
+.free p, .report p { margin: 0; color: var(--muted); font-size: 14px; }
+.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.report { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.tag { align-self: flex-start; font: 500 11px/1 var(--mono); color: var(--amber); background: var(--amber-soft); padding: 5px 8px; border-radius: 999px; }
+.agent-link { font: 400 12px/1.4 var(--mono); color: var(--cobalt); text-decoration: none; margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line); }
+.agent-box { background: var(--cobalt-soft); border-radius: 10px; padding: 16px 18px; display: grid; gap: 6px; }
+.agent-box code { font: 12px var(--mono); background: #fff; padding: 2px 6px; border-radius: 4px; }
+footer { max-width: 980px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="fiction"><b>FICTIONAL DEMO SITE</b> · built for the Build AI on Kaspa hackathon · not affiliated with Kaspa or any real publication · <!--MODE--></div>
+<header>
+  <div class="brand">DAG<span>Weekly</span></div>
+  <nav><span>Research</span><span>Briefings</span><span>Premium</span><span>For agents</span></nav>
+</header>
+
+<section class="hero">
+  <div>
+    <h1>Independent research on BlockDAG networks</h1>
+    <p>Free briefings for everyone. Premium reports sold per read, to people and to AI agents, paid in KAS. No account, no subscription.</p>
+  </div>
+  <svg class="dag" viewBox="0 0 320 120" role="img" aria-label="Blocks referencing several parents, as in a BlockDAG">
+    <g stroke="#9fb0c3" stroke-width="1.5" fill="none">
+      <path d="M30 60 L90 30 M30 60 L90 90 M90 30 L150 25 M90 30 L150 70 M90 90 L150 70 M90 90 L150 105 M150 25 L210 45 M150 70 L210 45 M150 70 L210 95 M150 105 L210 95 M210 45 L280 65 M210 95 L280 65"/>
+    </g>
+    <g fill="#ffffff" stroke="#0f1d2b" stroke-width="1.5">
+      <rect x="20" y="50" width="20" height="20" rx="3"/><rect x="80" y="20" width="20" height="20" rx="3"/><rect x="80" y="80" width="20" height="20" rx="3"/>
+      <rect x="140" y="15" width="20" height="20" rx="3"/><rect x="140" y="60" width="20" height="20" rx="3"/><rect x="140" y="95" width="20" height="20" rx="3"/>
+      <rect x="200" y="35" width="20" height="20" rx="3"/><rect x="200" y="85" width="20" height="20" rx="3"/>
+    </g>
+    <rect x="270" y="55" width="20" height="20" rx="3" fill="#2547d0"/>
+  </svg>
+</section>
+
+<section class="section">
+  <div class="label">Free this week</div>
+  <div class="free">
+    <article><h3>Why ten blocks per second changes payments</h3><p>Fast inclusion makes pay-per-use pricing possible for software, not just people.</p></article>
+    <article><h3>What a 402 response means</h3><p>HTTP has had a "Payment Required" code since 1997. Agents are finally using it.</p></article>
+    <article><h3>Reading a transaction payload</h3><p>How a request id travels inside a payment, and why that stops replays.</p></article>
+  </div>
+</section>
+
+<section class="section">
+  <div class="label">Premium reports</div>
+  <div class="reports">
+<!--REPORTS-->
+  </div>
+</section>
+
+<section class="section">
+  <div class="agent-box">
+    <strong>For AI agents</strong>
+    <span>Premium URLs answer <code>402 Payment Required</code> with a price in KAS (x402 on Kaspa testnet-10). Pay with the request id in the transaction payload, retry with <code>X-PAYMENT: &lt;txid&gt;</code>.</span>
+    <span>Each report's SHA-256 is published at <code>/premium/catalog.json</code>, so you can check you received exactly what you paid for.</span>
+  </div>
+</section>
+
+<footer>DAG Weekly is fictional. All reports and figures on this site are illustrative and made up for a demo. Kaspa testnet-10 only, no real funds.</footer>
+</body>
+</html>
