@@ -33,11 +33,13 @@ function showTokHint(on) { on = !!on && TOKREQ; document.querySelectorAll(".tokH
 const needTok = r => { const bad = (r.status === 401 || r.status === 403) && TOKREQ; showTokHint(bad); return bad ? "Jeton admin manquant ou refusé : collez-le dans le champ « jeton admin » en haut de page." : null; };
 document.querySelectorAll(".tokFocus").forEach(b => b.addEventListener("click", () => $("adminTok").focus()));
 
+let dag = null, home = null;
 // ---------- tabs ----------
 function show(tab) {
   document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + tab));
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   try { history.replaceState(null, "", "#" + tab); } catch (e) { /* ignore */ }
+  if (dag) { tab === "dag" ? dag.start() : dag.stop(); } if (home) home.setActive(tab === "home");
   if (tab === "wallet") loadWallet(); if (tab === "market") loadMenu(); if (tab === "agent") loadAgent(); if (tab === "track") loadTrack(false);
 }
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
@@ -336,5 +338,16 @@ $("tTamper").addEventListener("click", async e => {
     <br><span class="small mut">Le vrai journal n'est pas modifié (${d.real_log_modified === false ? "confirmé" : "?"}).</span></p>`;
 });
 
+// ---------- 3D BlockDAG + home visuals ----------
+// (dynamic import keeps app.js a plain script for `node --check`; a failure here never breaks the other tabs)
+async function loadVisuals() {
+  try {
+    const [d, h] = await Promise.all([import("./dag3d.js"), import("./home.js")]);
+    dag = d.createDag({api, needTok, getMode: () => MODE, getNet: () => net, esc, fmt}); home = h.createHome();
+    const cur = (location.hash || "#home").slice(1); if (cur === "dag") dag.start(); home.setActive(cur === "home" || !cur);
+  } catch (e) { console.error("visuels indisponibles", e); }
+}
+$("goDag").addEventListener("click", () => show("dag"));
+
 // ---------- boot ----------
-(async () => { await loadMode(); loadCard(); netLoop(); show((location.hash || "#home").slice(1) in {home: 1, network: 1, wallet: 1, market: 1, agent: 1, track: 1} ? location.hash.slice(1) : "home"); })();
+(async () => { await loadMode(); loadCard(); netLoop(); loadVisuals(); show((location.hash || "#home").slice(1) in {home: 1, network: 1, dag: 1, wallet: 1, market: 1, agent: 1, track: 1} ? location.hash.slice(1) : "home"); })();

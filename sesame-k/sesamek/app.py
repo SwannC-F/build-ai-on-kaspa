@@ -28,6 +28,10 @@ from .strategy import MACross
 
 STATIC = Path(__file__).parent / "static"
 WEB = Path(__file__).resolve().parent.parent / "web"
+PITCH = Path(__file__).resolve().parent.parent / "pitch"
+SITE_MEDIA = {"SESAME-K-explainer-20s.webm": ("SESAME-K-explainer-20s.webm", "video/webm"),
+              "explainer-storyboard.png": ("explainer-storyboard.png", "image/png"),
+              **{f"s-{i}.png": (f"v3-render/s-{i}.png", "image/png") for i in range(1, 10)}}
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 DAA_MOCK_START = 604_396_941                           # fixture DAA, advanced at the nominal 10 blocks/s in mock mode
 T_START = time.time()
@@ -372,6 +376,16 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
                 "skills": [{"name": n} for n in ("get_price_menu", "buy_signal", "get_track_record", "get_kaspa_network")],
                 "trackrecord": {"endpoint": "/api/trackrecord", "summary": stats},
                 "site": f"{base}/site/"}
+
+    @app.get("/site-media/{name}", include_in_schema=False)
+    async def site_media(name: str):
+        """Read-only media for the site: exact whitelist, no path is ever built from user input."""
+        from fastapi.responses import FileResponse
+        ent = SITE_MEDIA.get(name)
+        f = PITCH / ent[0] if ent else None
+        if not ent or not f.is_file():
+            return JSONResponse({"error": "not_found"}, status_code=404)
+        return FileResponse(f, media_type=ent[1], headers={"Cache-Control": "public, max-age=300"})
 
     @app.get("/site", include_in_schema=False)
     async def site_redirect():

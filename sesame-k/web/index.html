@@ -15,6 +15,7 @@
 <nav id="tabs" role="tablist">
   <button data-tab="home" class="on">Accueil</button>
   <button data-tab="network">Réseau Kaspa</button>
+  <button data-tab="dag">BlockDAG 3D</button>
   <button data-tab="wallet">Portefeuille</button>
   <button data-tab="market">Marché des signaux</button>
   <button data-tab="agent">Agent IA</button>
@@ -33,7 +34,40 @@
       <div class="kpi"><span class="k">Source</span><b id="hSrc">-</b></div>
     </div>
   </div>
-  <h3 class="sec">Pourquoi Kaspa est indispensable</h3>
+  <div class="grid2 media">
+    <div class="card"><h2>Le projet en 20 secondes</h2>
+      <video id="homeVideo" class="vid" src="/site-media/SESAME-K-explainer-20s.webm" poster="/site-media/explainer-storyboard.png" autoplay muted loop playsinline controls preload="metadata"></video>
+      <p class="mut small">Vidéo explicative (dessin animé) : un agent IA paie ses signaux en Kaspa, puis ancre la preuve.</p></div>
+    <div class="card"><h2>Le deck du pitch</h2>
+      <div id="carousel" class="carousel" tabindex="0" aria-roledescription="carrousel" aria-label="Diapositives du pitch">
+        <div id="slideStage" class="stage"></div>
+        <button id="slidePrev" class="nav prev" aria-label="Diapositive précédente">&#8249;</button>
+        <button id="slideNext" class="nav next" aria-label="Diapositive suivante">&#8250;</button>
+      </div>
+      <div id="slideDots" class="dots"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Architecture : de l'agent à la chaîne</h2>
+    <svg id="archStrip" class="arch" viewBox="0 0 900 150" role="img" aria-label="Agent Google ADK vers MCP vers x402 SESAME-K vers Kaspa">
+      <defs>
+        <linearGradient id="agL" x1="0" x2="1"><stop offset="0" stop-color="#49b6ff" stop-opacity=".25"/><stop offset="1" stop-color="#2dd4bf" stop-opacity=".9"/></linearGradient>
+        <path id="ap1" d="M200 75H300"/><path id="ap2" d="M440 75H520"/><path id="ap3" d="M690 75H760"/>
+      </defs>
+      <g class="abox"><rect x="20" y="35" width="180" height="80" rx="14"/><text x="110" y="70">Agent</text><text x="110" y="92" class="sub">Google ADK</text></g>
+      <g class="abox"><rect x="300" y="35" width="140" height="80" rx="14"/><text x="370" y="70">MCP</text><text x="370" y="92" class="sub">10 outils</text></g>
+      <g class="abox pay"><rect x="520" y="35" width="170" height="80" rx="14"/><text x="605" y="70">x402</text><text x="605" y="92" class="sub">SESAME-K</text></g>
+      <g class="abox kas"><rect x="760" y="35" width="120" height="80" rx="14"/><text x="820" y="70">Kaspa</text><text x="820" y="92" class="sub">10 blocs/s</text></g>
+      <use href="#ap1" class="aline"/><use href="#ap2" class="aline"/><use href="#ap3" class="aline"/>
+      <g id="archDots">
+        <circle r="5" class="d1"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#ap1"/></animateMotion></circle>
+        <circle r="5" class="d1"><animateMotion dur="1.8s" begin="-.9s" repeatCount="indefinite"><mpath href="#ap1"/></animateMotion></circle>
+        <circle r="5" class="d1"><animateMotion dur="1.5s" begin="-.3s" repeatCount="indefinite"><mpath href="#ap2"/></animateMotion></circle>
+        <circle r="5" class="d2"><animateMotion dur="1.5s" begin="-1s" repeatCount="indefinite"><mpath href="#ap2"/></animateMotion></circle>
+        <circle r="5" class="d2"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#ap3"/></animateMotion></circle>
+        <circle r="5" class="d3"><animateMotion dur="1.2s" begin="-.6s" repeatCount="indefinite"><mpath href="#ap3"/></animateMotion></circle>
+      </g>
+      <text x="250" y="62" class="lbl">outils</text><text x="480" y="62" class="lbl">402</text><text x="725" y="62" class="lbl">KAS</text>
+    </svg></div>
+  <div class="row between wrap"><h3 class="sec">Pourquoi Kaspa est indispensable</h3><button id="goDag">Voir en 3D</button></div>
   <div class="grid4">
     <div class="card why"><div class="n">1</div><h4>Paiement par appel</h4><p>Un signal coûte quelques dixièmes de KAS (environ un demi-centime). Ce modèle n'est viable qu'avec des blocs à ~10 par seconde : le paiement est visible et l'accès débloqué en quelques secondes, avec des frais négligeables.</p></div>
     <div class="card why"><div class="n">2</div><h4>Preuve que l'IA n'a pas triché</h4><p>La racine merkle du journal de décisions est ancrée dans une transaction (payload <code>SK1</code> + racine). Modifier un seul trade après coup change la racine : le verdict passe de VALID à TAMPERED.</p></div>
@@ -63,6 +97,20 @@
     <p class="mut small">Connexion directe : SDK WASM officiel Kaspa v2.1.0 chargé localement, Resolver testnet-10, lecture seule (aucune clé, aucun envoi). Repli : <code>/api/kaspa/features</code> (REST mainnet via le serveur, lecture seule).</p>
   </div>
   <div class="card" id="featCard" style="margin-top:12px"><h2>Features réseau vues par l'IA</h2><div id="featBody" class="mut">-</div></div>
+</section>
+
+<section id="tab-dag" class="tab">
+  <div class="card">
+    <div class="row between wrap"><h2>BlockDAG Kaspa en 3D</h2><span id="dagSrc" class="badge mock">...</span></div>
+    <div class="dagstage">
+      <canvas id="dagCanvas" tabindex="0" aria-label="Vue 3D du BlockDAG Kaspa : glisser pour tourner, molette pour zoomer"></canvas>
+      <div class="daghud"><div id="dagBps" class="hudbig">-</div><div>DAA score <b id="dagDaa">-</b></div><div id="dagOurs">nos tx : 0 paiement, 0 ancrage</div></div>
+      <div class="daglegend"><span><i class="lg blk"></i>bloc Kaspa</span><span><i class="lg pay"></i>paiement x402 SESAME-K</span><span><i class="lg anc"></i>ancrage SK1 (bloc doré verrouillé)</span></div>
+      <div id="dagInfo" class="daginfo" hidden></div>
+    </div>
+    <div class="row wrap" style="margin-top:10px"><button id="dagSim">Simuler un paiement</button><span id="dagMsg" class="mut small"></span></div>
+    <p class="mut small">Chaque point est un bloc ; chaque lien va vers 1 à 3 parents (le DAG de Kaspa accepte les blocs parallèles, d'où les voies côte à côte). Le temps avance vers le fond. Glisser pour tourner, molette pour zoomer, clic sur un bloc coloré pour son txid. Cadence = blocs/s mesurés sur le réseau ; hors ligne, rythme nominal simulé.</p>
+  </div>
 </section>
 
 <section id="tab-wallet" class="tab">
