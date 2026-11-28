@@ -4,6 +4,7 @@
     GET  /premium/catalog.json  free: every premium report with its price and SHA-256
     GET  /premium/{slug}        paid with kaspa402: 402 -> pay KAS -> the report (markdown)
     GET  /demo                  split screen: the site on the left, the agent chat on the right
+    GET  /chat                  the agent chat alone (the site stays at /)
     POST /api/chat              {"message": "..."} -> {"answer", "steps", "agent"}
     POST /api/tamper            {"on": true|false} serve a modified report to show the hash check failing
 
@@ -13,6 +14,7 @@ Run: uvicorn demo_chat.app:app --port 8430
   GEMINI_API_KEY enables the Gemini agent; without it a scripted agent runs the same tools. TESTNET ONLY."""
 import hashlib
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -86,6 +88,15 @@ async def site():
 @app.get("/demo", response_class=HTMLResponse)
 async def demo():
     return (HERE / "chat.html").read_text().replace("<!--MODE-->", "testnet-10" if MODE == "testnet" else "mock")
+
+
+@app.get("/chat", response_class=HTMLResponse)
+async def chat_only():
+    """The agent chat alone, full width (open the site at / in another window)."""
+    html = (HERE / "chat.html").read_text().replace("<!--MODE-->", "testnet-10" if MODE == "testnet" else "mock")
+    html = re.sub(r'<div class="site">[\s\S]*?</div>\s*', "", html, count=1)
+    return html.replace("</style>", ".split { grid-template-columns: 1fr; max-width: 860px; width: 100%; margin: 0 auto; }"
+                                      " .chat { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }</style>")
 
 
 @app.post("/api/tamper")
