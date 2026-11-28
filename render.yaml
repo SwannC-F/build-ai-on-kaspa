@@ -1,0 +1,19 @@
+# Render blueprint: the public, key-free demo of the KASPED agent (mock mode).
+# Mock = simulated Kaspa payments and a scripted agent: no wallet, no LLM key, nothing to abuse.
+# The real version (testnet-10 payments, LLM agent) runs locally: see sesame-k/demo_chat/README.md.
+services:
+  - type: web
+    name: kasped-demo
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: swann/downloads
+    rootDir: sesame-k
+    buildCommand: pip install fastapi uvicorn httpx
+    startCommand: DEMO_PORT=$PORT DEMO_BASE=http://127.0.0.1:$PORT uvicorn demo_chat.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /premium/catalog.json
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DEMO_MODE
+        value: mock
