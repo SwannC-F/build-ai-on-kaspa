@@ -27,13 +27,25 @@ def contract(w3):
     return w3.eth.contract(address=info["address"], abi=C.load_build()["abi"]), info
 
 
-def send(w3, a, fn):
-    tx = fn.build_transaction({"from": a.address, "nonce": w3.eth.get_transaction_count(a.address),
-                               "gasPrice": w3.eth.gas_price, "chainId": C.CHAIN_ID})
-    tx["gas"] = int(w3.eth.estimate_gas(tx) * 1.2)
+def send(w3, a, fn, timeout=120, est_retries=5, sleep=3):
+    """Sign+send one tx, WAIT for its receipt (status must be 1) before returning the hash.
+    estimate_gas is retried: the RPC may still serve the pre-block state right after a receipt."""
+    import time
+    nonce = w3.eth.get_transaction_count(a.address, "pending")
+    tx = fn.build_transaction({"from": a.address, "nonce": nonce, "gasPrice": w3.eth.gas_price,
+                               "chainId": C.CHAIN_ID, "gas": 1_000_000})
+    for i in range(est_retries):
+        try:
+            tx["gas"] = int(w3.eth.estimate_gas({k: v for k, v in tx.items()}) * 1.2)
+            break
+        except Exception:
+            if i == est_retries - 1:
+                raise
+            time.sleep(sleep)
     h = w3.eth.send_raw_transaction(a.sign_transaction(tx).raw_transaction)
-    rc = w3.eth.wait_for_transaction_receipt(h, timeout=180)
-    assert rc.status == 1, "tx reverted"
+    rc = w3.eth.wait_for_transaction_receipt(h, timeout=timeout)
+    if rc.status != 1:
+        raise RuntimeError(f"tx reverted: {h.hex()}")
     return h.hex()
 
 
@@ -43,10 +55,10 @@ def status():
             "agentBalance": c.functions.balanceOf(a.address).call() / 1e18}
 
 
-def steps(w3, c, a, amount):
+def steps(w3, c, a, amount, to=SERVER_SINK):
     wei = int(amount * 1e18)
     return [("mint", c.functions.mint(a.address, wei)),
-            ("transfer 1 SKC", c.functions.transfer(SERVER_SINK, int(1e18))),
+            (f"transfer 1 SKC to {to}", c.functions.transfer(to, int(1e18))),
             ("buySignal brief (burn 1 SKC)", c.functions.buySignal(w3.keccak(text="brief"), int(1e18)))]
 
 

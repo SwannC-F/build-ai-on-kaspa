@@ -1,5 +1,8 @@
 # SKC : SESAME-K Signal Credit (testnet) / jeton de credits
 
+**Statut : Déployé sur Galleon testnet** (28/11/2026). Contrat [0xA5cDf2f6e168B06521de2305a77954698be52377](https://explorer.galleon-testnet.igralabs.com/address/0xA5cDf2f6e168B06521de2305a77954698be52377), source verifiee, ancre L1 `7db0d569cad1513846bc20ed735fb4006972000719e4cebf16b5143fc065b79c`, `token_demo.py --provenance` = OURS: VERIFIED. Tous les txids : `pitch/txids-tn10.txt`.
+**Status: Deployed on Galleon testnet**, verified source, L1<->L2 provenance checked.
+
 ## FR
 SKC est un ERC-20 minimal deploye sur **Igra Galleon testnet** (L2 EVM base sur Kaspa, chain id 38836, gaz iKAS).
 Le serveur de signaux (owner) **mint 1 SKC par signal paye en KAS** ; l'agent **brule des SKC** (`buySignal`) pour acheter un signal, l'evenement `SignalBought` sert de recu.
@@ -10,6 +13,7 @@ Commandes (venv du projet) :
 python scripts/token_deploy.py --newkey      # cle L2 dans .env (L2_PRIVKEY, L2_ADDRESS), jamais affichee
 python scripts/token_deploy.py --faucet      # 0.1 iKAS (faucet Igra, signature, sans captcha)
 python scripts/token_deploy.py --build --deploy   # TOUT: deploy, mint, transfer, buySignal, ancre L1, setKaspaAnchor, verification explorer, txids
+python scripts/token_deploy.py --resume 0xCONTRAT   # reprise sur un contrat existant (saute deploy/mint deja faits)
 python scripts/token_deploy.py --verify           # re-soumettre la source a l'explorer si besoin
 python scripts/token_demo.py --provenance         # verifie L1<->L2, affiche "OURS: VERIFIED"
 python scripts/token_demo.py --run                # (re)jouer mint, transfer, buySignal
