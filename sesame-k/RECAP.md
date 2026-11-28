@@ -102,11 +102,11 @@ Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,25 KAS** → p
 Tous dans `sesame-k/pitch/` :
 | Fichier | Rôle |
 |---|---|
-| **`SESAME-K-Pitch-v3.pptx`** | **Deck à présenter** : 9 slides 16:9, schémas en formes/connecteurs natifs éditables, notes FR chronométrées = 3:00 (12/12/16/18/50/22/20/18/12 s) |
+| **`SESAME-K-Pitch-v3.pptx`** | **Deck à présenter (v3.1)** : 10 slides 16:9 (slide 7 = Mandat humain sur Kaspa, Vault), schémas en formes/connecteurs natifs éditables, notes FR chronométrées = 3:00 (12/12/16/15/45/20/15/17/16/12 s) |
 | `SESAME-K-Pitch-v3.pdf` | Export PDF du deck v3 (LibreOffice) ; rendus PNG dans `v3-render/` |
 | `SESAME-K-OnePager-v3.pdf` (+ `.pptx`) | Fiche jury d'une page : problème, solution, preuves, mini-architecture, liens |
 | `build_deck_v3.py` | Génère le deck et la fiche (`.venv/bin/python pitch/build_deck_v3.py`, python-pptx) |
 | `CUE-CARDS-FR.md` | Mis à jour à l'ordre des slides v3 : quoi dire et cliquer, commandes `stage`, `stage-replay`, `site` |
 | `DEMO-CHECKLIST.md`, `VIDEO-PLAN-B.md` | Checklist T-30 min, script vidéo 60 s plan B |
 Anciens (ne plus présenter) : `SESAME-K-Pitch-v2.pptx/.pdf`, `build_deck_v2.py`, `SESAME-K-Pitch-Deck.*`, `SESAME-K-OnePager-Jury.pdf`. Utiles : `01-06 *.jpg`, `deck.html`, `JURY-MASTER-PACK-FR.md`, `JURY-QA-AND-SCORING.md`, `DEMO-RUNBOOK-AND-PLAN-B.md`, `PROOFS.md`, `txids-tn10.txt`, `stage-run-1212.log`.
-Honnêteté (dans le deck) : aligné sur kaspa-x402 (non certifié), non audité, testnet-10 uniquement, paper trading ; jeton SKC L2 construit et testé mais NON déployé (`txids-tn10.txt` : « NOT DEPLOYED YET ») ; SESAME = pont optionnel ; sub-cent via covenants Toccata = conditionnel.
+Honnêteté (dans le deck) : aligné sur kaspa-x402 (non certifié), non audité, testnet-10 uniquement, paper trading ; jeton SKC L2 DÉPLOYÉ sur Igra Galleon testnet (contrat 0xA5cDf2f6e168B06521de2305a77954698be52377, source vérifiée, testnet non audité) ; mandat humain Vault appliqué par le logiciel de l'agent (pas on-chain) ; SESAME = pont optionnel ; sub-cent via covenants Toccata = conditionnel.

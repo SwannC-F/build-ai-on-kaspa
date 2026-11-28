@@ -20,6 +20,8 @@
   <button data-tab="market">Marché des signaux</button>
   <button data-tab="agent">Agent IA</button>
   <button data-tab="track">Track record</button>
+  <button data-tab="vault">Vault</button>
+  <a id="goExplorer" class="navlink" href="/site/explorer.html">Explorateur</a>
 </nav>
 
 <main>
@@ -186,6 +188,59 @@
     <div id="tTamperOut"></div>
   </div>
   <div class="card" style="margin-top:12px"><h2>Lots ancrés</h2><div id="tBatches" class="mut">-</div></div>
+</section>
+
+<section id="tab-vault" class="tab">
+  <div class="card">
+    <div class="row between wrap"><h2>Vault : le mandat humain, ancré sur Kaspa</h2><span id="vBadge" class="vbadge PENDING">...</span></div>
+    <p class="small">L'humain garde une clé que l'IA ne voit <b>jamais</b>. Il lui donne un <b>mandat</b> : une enveloppe en KAS et des règles (plafond horaire, prix max, fournisseurs, expiration). L'empreinte du mandat est publiée sur Kaspa (payload <code>SKV1</code>) ; l'agent la vérifie avant <b>chaque</b> achat et refuse hors mandat. Le coupe-circuit <code>SKV0</code> l'arrête, le <i>sweep</i> ramène l'enveloppe non dépensée.</p>
+    <svg id="vaultFlow" class="vflow" viewBox="0 0 980 300" role="img" aria-label="Humain et son coffre, mandat ancré SKV1, agent IA, paiements x402, Kaspa ; coupe-circuit SKV0 et retour sweep">
+      <defs>
+        <path id="vp1" d="M160 110H212"/><path id="vp2" d="M362 110H414"/><path id="vp3" d="M564 110H616"/><path id="vp4" d="M766 110H818"/>
+        <path id="vsweep" d="M490 70C490 14 85 14 85 70"/>
+        <path id="vkill" d="M85 150V250H490V150"/>
+        <marker id="vah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b6b"/></marker>
+      </defs>
+      <g class="vbox human"><rect x="10" y="70" width="150" height="80" rx="14"/><text x="85" y="102">Humain</text><text x="85" y="126" class="sub">coffre · clé jamais vue</text></g>
+      <g class="vbox anchor"><rect x="212" y="70" width="150" height="80" rx="14"/><text x="287" y="102">Mandat</text><text x="287" y="126" class="sub">ancré SKV1 (L1)</text></g>
+      <g class="vbox agent"><rect x="414" y="70" width="150" height="80" rx="14"/><text x="489" y="102">Agent IA</text><text x="489" y="126" class="sub">vérifie avant d'acheter</text></g>
+      <g class="vbox pay"><rect x="616" y="70" width="150" height="80" rx="14"/><text x="691" y="102">Paiements</text><text x="691" y="126" class="sub">x402 · dans le mandat</text></g>
+      <g class="vbox kas"><rect x="818" y="70" width="150" height="80" rx="14"/><text x="893" y="102">Kaspa</text><text x="893" y="126" class="sub">testnet-10</text></g>
+      <use href="#vp1" class="vline"/><use href="#vp2" class="vline"/><use href="#vp3" class="vline pay"/><use href="#vp4" class="vline pay"/>
+      <g id="vDots">
+        <circle r="5" class="d1"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#vp1"/></animateMotion></circle>
+        <circle r="5" class="d1"><animateMotion dur="1.6s" begin="-.8s" repeatCount="indefinite"><mpath href="#vp2"/></animateMotion></circle>
+        <g class="vpaid"><circle r="5" class="d2"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#vp3"/></animateMotion></circle>
+        <circle r="5" class="d3"><animateMotion dur="1.4s" begin="-.7s" repeatCount="indefinite"><mpath href="#vp4"/></animateMotion></circle></g>
+      </g>
+      <path class="vsweep" d="M490 70C490 14 85 14 85 70" marker-end="url(#vah)"/>
+      <circle r="5" class="dsw"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#vsweep"/></animateMotion></circle>
+      <text x="288" y="26" class="lbl ok">sweep SKV2 : l'enveloppe non dépensée revient au coffre</text>
+      <path class="vkill" d="M85 150V250H490V150" marker-end="url(#vah)"/>
+      <g class="vkillbtn"><rect x="200" y="226" width="170" height="48" rx="24"/><text x="285" y="256">COUPE-CIRCUIT SKV0</text></g>
+      <text x="580" y="244" class="lbl bad">l'humain coupe : l'agent refuse de payer</text>
+      <g class="vrefuse"><rect x="590" y="166" width="176" height="30" rx="15"/><text x="678" y="187">hors mandat : refusé</text></g>
+    </svg>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><h2>Mandat en vigueur</h2><p id="vState" class="mut">chargement de /api/vault ...</p>
+      <div id="vNums" class="kpis"></div><div id="vPolicy"></div><div id="vLinks" style="margin-top:8px"></div></div>
+    <div class="card"><h2>Les commandes restent dans la CLI</h2>
+      <p class="warn small">Ce site est en lecture seule : il n'a ni la clé du coffre, ni bouton d'octroi ou de révocation.</p>
+      <pre>python scripts/vault_cli.py grant --kas 2 --max-price 0.25 \
+  --max-per-hour 1 --providers self --expires 2h
+python scripts/vault_cli.py status
+python scripts/vault_cli.py revoke      # coupe-circuit SKV0
+python scripts/vault_cli.py sweep --all # retour au coffre
+VAULT_STATE=data/vault.json ./run.sh site</pre>
+      <p class="mut small">Confiance : la politique est appliquée par le logiciel de l'agent, publiée et ancrée sur Kaspa ; un écart serait prouvable, pas empêché on-chain (covenants Toccata : feuille de route, conditionnel).</p></div>
+  </div>
+  <div class="card" id="skcCard" style="margin-top:12px">
+    <div class="row between wrap"><h2>Notre token : SKC (SESAME-K Signal Credit)</h2><span class="vbadge VALID">DÉPLOYÉ · Galleon testnet</span></div>
+    <p class="small">Notre token : source vérifiée sur l'explorateur Igra, ancré sur Kaspa L1 (une transaction <code>SKC1</code> de notre portefeuille pointe vers le contrat, et le contrat stocke ce txid). Le serveur mint 1 SKC par signal payé en KAS ; l'agent brûle des SKC pour acheter un signal. Testnet uniquement, non audité. iKAS n'est que le gaz.</p>
+    <div class="addr"><span class="k">Contrat</span><code>0xA5cDf2f6e168B06521de2305a77954698be52377</code>
+      <a class="tx" target="_blank" rel="noopener" href="https://explorer.galleon-testnet.igralabs.com/address/0xA5cDf2f6e168B06521de2305a77954698be52377">explorateur Galleon</a></div>
+  </div>
 </section>
 </main>
 <footer class="mut small">SESAME-K : testnet-10 uniquement, trading papier, aucune clé privée dans le navigateur. Motif d'URL de l'explorateur testnet et du faucet : non vérifié sur une transaction réelle.</footer>

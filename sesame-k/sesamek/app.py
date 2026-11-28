@@ -23,15 +23,17 @@ from .paper import PaperBroker
 from .ratelimit import RateLimiter
 from .store import Store
 from . import trackrecord as tr
+from . import vault as vlt
 from .intel.kaspa_features import kaspa_features
 from .strategy import MACross
 
 STATIC = Path(__file__).parent / "static"
 WEB = Path(__file__).resolve().parent.parent / "web"
 PITCH = Path(__file__).resolve().parent.parent / "pitch"
+N_SLIDES = 10                                           # deck v3.1 renders pitch/v3-render/s-1..s-10
 SITE_MEDIA = {"SESAME-K-explainer-20s.webm": ("SESAME-K-explainer-20s.webm", "video/webm"),
               "explainer-storyboard.png": ("explainer-storyboard.png", "image/png"),
-              **{f"s-{i}.png": (f"v3-render/s-{i}.png", "image/png") for i in range(1, 10)}}
+              **{f"s-{i}.png": (f"v3-render/s-{i}.png", "image/png") for i in range(1, N_SLIDES + 1)}}
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 DAA_MOCK_START = 604_396_941                           # fixture DAA, advanced at the nominal 10 blocks/s in mock mode
 T_START = time.time()
@@ -315,6 +317,21 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
                 "server_addr": s.server_addr, "balance_kas": bal / SOMPI, "server_balance_kas": None,
                 "agent_addr_fictive": is_mock_addr(s.agent_addr), "server_addr_fictive": is_mock_addr(s.server_addr),
                 "utxo_count": len(utxos), "utxos": utxos, "faucet_url": FAUCET_URL, "faucet_url_status": "to-confirm"}
+
+    @app.get("/api/vault")
+    async def vault_view():
+        """READ-ONLY human<->AI mandate: summary + on-chain check. No grant/revoke here (the vault key stays in the CLI)."""
+        store = vlt.Store()
+        out = vlt.summary(store)
+        if not out.get("policy"):
+            return {"state": "NO_GRANT", "label": "AUCUN MANDAT", "badge": "AUCUN MANDAT", "active": False}
+        try:
+            v = await vlt.verify(sk.chain, store)
+        except Exception as e:  # noqa: BLE001  (indexer down: the summary is still useful)
+            v = {"state": "PENDING", "label": "EN ATTENTE d'indexation", "error": str(e)[:120]}
+        badge = ("MANDAT ALTÉRÉ" if v.get("state") == "ALTERED" else "MANDAT RÉVOQUÉ" if out.get("revoked")
+                 else v.get("label") or "EN ATTENTE")
+        return {**out, **v, "badge": badge, "mock": s.mode != "testnet"}
 
     @app.get("/api/trackrecord")
     async def trackrecord_view():

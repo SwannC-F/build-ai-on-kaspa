@@ -75,3 +75,19 @@ footer{margin-top:24px;text-align:center}
 .daginfo{position:absolute;right:10px;top:10px;max-width:min(380px,90%);background:#0b1020e6;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px}
 .daginfo[hidden]{display:none}
 .media{margin-top:12px}
+
+nav#tabs a.navlink{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--line);color:var(--acc);text-decoration:none;font-weight:700;font-size:13px}
+nav#tabs a.navlink:hover{background:#1e3a5f}
+.vflow{width:100%;height:auto;max-height:340px}
+.vflow .vbox rect{fill:#0f1530;stroke:#2a3a7a;stroke-width:2}.vflow .vbox.human rect{stroke:#a78bfa}.vflow .vbox.anchor rect{stroke:#fbbf24}.vflow .vbox.agent rect{stroke:#49b6ff}.vflow .vbox.pay rect{stroke:#2dd4bf}.vflow .vbox.kas rect{stroke:#fbbf24;animation:kaspulse 2.4s infinite}
+.vflow text{fill:var(--fg);font:700 19px system-ui,sans-serif;text-anchor:middle}.vflow .sub{font-weight:400;font-size:12.5px;fill:var(--mut)}.vflow .lbl{font:600 13px system-ui;fill:var(--mut)}.vflow .lbl.ok{fill:var(--ok)}.vflow .lbl.bad{fill:var(--bad);text-anchor:start}
+.vflow .vline{stroke:#49b6ff88;stroke-width:3;fill:none;stroke-dasharray:6 6}
+.vflow .vsweep{stroke:var(--ok);stroke-width:2.5;fill:none;stroke-dasharray:7 5;marker-end:none}
+.vflow .vkill{stroke:var(--bad);stroke-width:3;fill:none;stroke-dasharray:3 6}
+.vflow .vkillbtn rect{fill:#7f1d1d;stroke:#ff6b6b;stroke-width:2;animation:vkp 2.2s infinite}.vflow .vkillbtn text{font-size:14px;fill:#fff}
+.vflow .vrefuse rect{fill:#451414;stroke:#ff6b6b;stroke-width:2}.vflow .vrefuse text{font-size:13px;fill:#ffc9c9}
+.vflow .vrefuse{animation:vrf 4s infinite}
+.vflow .dsw{fill:var(--ok)}.vflow .d1{fill:#49b6ff}.vflow .d2{fill:#2dd4bf}.vflow .d3{fill:#fbbf24}
+.vflow.revoked .vpaid,.vflow.revoked .vline.pay{opacity:.12}.vflow.nogrant #vDots{opacity:.35}
+@keyframes vkp{50%{fill:#b91c1c}}@keyframes vrf{0%,55%{opacity:0}65%,95%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.vflow *{animation:none!important}.vflow animateMotion{display:none}}

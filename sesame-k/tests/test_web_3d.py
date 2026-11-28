@@ -12,9 +12,9 @@ from sesamek.config import load_settings
 WEB = Path(__file__).resolve().parent.parent / "web"
 PITCH = WEB.parent / "pitch"
 JS = ["app.js", "dag3d.js", "home.js"]
-ALLOWED_HOSTS = ("explorer-tn10.kaspa.org", "faucet-tn10.kaspanet.io")
+ALLOWED_HOSTS = ("explorer-tn10.kaspa.org", "faucet-tn10.kaspanet.io", "explorer.galleon-testnet.igralabs.com")
 URL = re.compile(r"""(?:https?:)?//[^\s"'<>)`]+""")
-MEDIA = {"SESAME-K-explainer-20s.webm": "video/webm", "explainer-storyboard.png": "image/png", **{f"s-{i}.png": "image/png" for i in range(1, 10)}}
+MEDIA = {"SESAME-K-explainer-20s.webm": "video/webm", "explainer-storyboard.png": "image/png", **{f"s-{i}.png": "image/png" for i in range(1, 11)}}
 
 
 @pytest.fixture()
@@ -31,7 +31,7 @@ def test_new_ids_and_tab_order():
               "slidePrev", "slideNext", "slideDots", "archStrip", "goDag"):
         assert f'id="{i}"' in h, i
     tabs = re.findall(r'data-tab="(\w+)"', h)
-    assert tabs[:3] == ["home", "network", "dag"] and tabs[3:] == ["wallet", "market", "agent", "track"]
+    assert tabs[:3] == ["home", "network", "dag"] and tabs[3:] == ["wallet", "market", "agent", "track", "vault"]
     assert "Pourquoi Kaspa est indispensable" in h and "Voir en 3D" in h and "BlockDAG 3D" in h
     for f in JS:                      # every element a script looks up must exist
         for i in re.findall(r'\$\("([A-Za-z0-9_]+)"\)', (WEB / f).read_text()):
@@ -70,7 +70,7 @@ def test_media_whitelisted(client, name, ctype):
 
 
 def test_media_refuses_everything_else(client):
-    for bad in ("../app.py", "..%2Fapp.py", "%2e%2e%2fsesamek%2fapp.py", "v3-render%2Fs-1.png", "onepager-1.png", "s-10.png", "s-0.png",
+    for bad in ("../app.py", "..%2Fapp.py", "%2e%2e%2fsesamek%2fapp.py", "v3-render%2Fs-1.png", "onepager-1.png", "s-11.png", "s-0.png",
                 "SESAME-K-explainer.gif", "txids-tn10.txt", "unknown", ".env", "s-1.png%00", "S-1.png"):
         assert client.get(f"/site-media/{bad}").status_code == 404, bad
     assert client.get("/site-media/..%2F..%2F.env").status_code in (404, 400)

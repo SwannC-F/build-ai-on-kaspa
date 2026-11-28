@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""SESAME-K animated explainer (cartoon, generated frame by frame with pycairo).
+"""SESAME-K animated explainer (cartoon, 22.5 s: ... human mandate scene 10-13 s ..., generated frame by frame with pycairo).
 
 Run (system python3, needs pycairo + Pillow + gst-launch-1.0):
     TMPDIR=sesame-k/.tmp python3 pitch/make_explainer.py            # full build
@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TMP = os.path.join(ROOT, ".tmp")
 FRAMES = os.path.join(TMP, "frames")
-W, H, FPS, DUR = 1920, 1080, 30, 19.5
+W, H, FPS, DUR = 1920, 1080, 30, 22.5
+SH = 3.0          # the human-mandate scene (10.0-13.0 s) is inserted before the Merkle scene: later scenes run at t - SH
 NF = int(round(DUR * FPS))
 SANS = "DejaVu Sans"; MONO = "DejaVu Sans Mono"
 
@@ -689,6 +690,105 @@ def scene5(c, t):
     burst(c, 960, 620, t, 15.6, 22, 420, BLUE, 1.2, 6)
     txt(c, "Testnet-10 uniquement · non audité · paper trading", 960, 1030, 26, GREY, .5 * prog(t, 17.4, 18), bold=False, mono=False)
 
+
+# ---------------------------------------------------------------- scene: human mandate (Vault), 10.0 - 13.0 s
+VX, VY = 1250, 620          # robot position during the mandate scene
+
+def robot_state_v(t):
+    """Robot over the whole video, with the mandate scene (10-13 s) inserted: it walks to the middle, then walks back."""
+    if t < 10.0: return robot_state(t)
+    if t >= 10.0 + SH: return robot_state(t - SH)
+    x0, y0, s0, _, _ = robot_state(10.0)
+    w = eio(prog(t, 10.0, 10.6)) * (1 - eio(prog(t, 12.4, 13.0)))
+    u = t - 10.0
+    m = "happy" if 0.45 <= u < 1.3 else "shock" if 1.85 <= u < 2.5 else "sad" if u >= 2.5 else "neutral"
+    return lerp(x0, VX, w), lerp(y0, VY, w), lerp(s0, .85, w), m, 0.0
+
+def human(c, t, cx, cy, s, hand=None, a=1.0):
+    """simple cartoon human (bust); hand = absolute (x, y) of the reaching hand or None"""
+    skin, sleeve = hx("F2C9A5"), hx("7C5CFF")
+    c.save(); c.translate(cx, cy + math.sin(t * 2.0) * 5); c.scale(s, s)
+    glow(c, 0, 200, 170, PURPLE, .25 * a, .3)
+    rr(c, -78, -20, 156, 190, 50); c.set_source(vgrad(-20, 170, sleeve, hx("4B34B8"), a, a)); c.fill()
+    c.set_source_rgba(*skin, a); c.arc(0, -96, 66, 0, 2*math.pi); c.fill()
+    c.set_source_rgba(*hx("2B2140"), a); c.arc(0, -112, 68, math.pi * 1.02, math.pi * 1.98); c.fill()      # hair
+    c.set_source_rgba(*hx("2B2140"), a)
+    for sd in (-1, 1): c.arc(sd * 25, -92, 7, 0, 2*math.pi); c.fill()
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_width(7); c.arc(0, -78, 24, .2 * math.pi, .8 * math.pi); c.stroke()
+    c.restore()
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    hx_, hy_ = hand if hand else (cx - 95 * s, cy + 150 * s)       # resting hand: down by the side
+    sx, sy = cx + (62 * s if hand else -62 * s), cy + 25 * s
+    c.set_source_rgba(*sleeve, a); c.set_line_width(30 * s); c.move_to(sx, sy); c.line_to(hx_, hy_); c.stroke()
+    c.set_source_rgba(*skin, a); c.arc(hx_, hy_, 21 * s, 0, 2*math.pi); c.fill()
+
+def mandate_card(c, x, y, k, t, a=1.0):
+    w, h = 470 * k, 200 * k
+    glow(c, x, y, 420 * k, AMBER, .5 * a + .1 * math.sin(t * 10))
+    c.save(); c.translate(x - w / 2, y - h / 2)
+    card(c, 0, 0, w, h, 26 * k, hx("1B1535"), AMBER, .95 * a, True, .97 * a, 4)
+    txt(c, "MANDAT", w / 2, h * .22, 30 * k, AMBER, a)
+    txt(c, "2 KAS max", w / 2, h * .54, 58 * k, WHITE, a)
+    txt(c, "ancré sur Kaspa · SKV1", w / 2, h * .83, 22 * k, GREY, a * .9, bold=False)
+    c.restore()
+
+def scene_vault(c, t):
+    u = t - 10.0
+    caption(c, t, "Mandat humain : 2 KAS max", 10.1, 11.3, 110, 62, AMBER)
+    caption(c, t, "Hors mandat", 11.85, 12.45, 110, 70, RED)
+    caption(c, t, "Coupe-circuit", 12.45, 13.0, 110, 74, RED)
+    # the human, the safe key that the AI never sees
+    hp = pop(t, 10.05, .5)
+    hand = None; hxy = (470, 600)
+    if .15 <= u < 1.25: hand = (lerp(300 + 62, 560, eio(prog(u, .15, .55))) if u < .9 else lerp(560, 362, eio(prog(u, .9, 1.25))), 620 - 10 * math.sin(prog(u, .15, 1.25) * math.pi))
+    if 2.05 <= u: hand = (lerp(362, 640, eio(prog(u, 2.05, 2.35))), lerp(640, 800 + 20 * pop(t, 12.4, .15) * 0 + 14 * math.sin(prog(u, 2.35, 2.55) * math.pi) * 0, eio(prog(u, 2.05, 2.35))) + 18 * prog(u, 2.4, 2.5) * (1 - prog(u, 2.5, 2.7)))
+    if hp > .01:
+        c.save(); c.translate(300, 650); c.scale(hp, hp); c.translate(-300, -650)
+        human(c, t, 300, 650, 1.0, hand, 1.0); c.restore()
+        pill(c, "clé jamais vue par l'IA", 300, 905, 28, PURPLE, min(1, hp))
+    # mandate card: human -> robot, then a small badge above the robot head
+    if .2 <= u < 1.0:
+        k = lerp(1.0, .62, eio(prog(u, .55, 1.0))); p = eio(prog(u, .2, .85))
+        mandate_card(c, lerp(560, VX - 20, p), lerp(560, 430, p), k, t)
+    elif u >= 1.0:
+        a = 1 - prog(u, 2.85, 3.0)
+        mandate_card(c, VX - 20, 430, .62, t, a)
+    # too-expensive signal, the robot reaches for it, the mandate blocks it
+    tg = pop(t, 11.3, .4)
+    if tg > .01 and u < 2.95:
+        c.save(); c.translate(1700, 700); c.scale(tg, tg)
+        card(c, -150, -62, 300, 124, 24, PANEL, BLUE, .9, True, .96, 3)
+        txt(c, "Signal", 0, -22, 30, GREY, 1, bold=False); txt(c, "0,3 KAS", 0, 22, 50, WHITE, 1)
+        c.restore()
+    ext = eio(prog(u, 1.45, 1.85)) * (1 - eio(prog(u, 2.0, 2.35)))
+    if ext > .01:
+        sx, sy = VX + 70, VY + 115 * .85
+        ax, ay = lerp(sx, 1560, ext), lerp(sy, 700, ext)
+        c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_source_rgb(*hx("9FB3C8")); c.set_line_width(22)
+        c.move_to(sx, sy); c.line_to(ax, ay); c.stroke()
+        c.set_source_rgb(*hx("DCE7F3")); c.arc(ax, ay, 19, 0, 2*math.pi); c.fill()
+    if u >= 1.85:
+        bp = pop(t, 11.85, .4); sh = max(0, 1 - prog(u, 1.9, 2.5))
+        a = 1 - prog(u, 2.8, 3.0)
+        shield(c, 1470, 690, .9 * bp, RED, a, sh, t, "cross", prog(u, 1.9, 2.2))
+        pill(c, "Hors mandat", 1500, 520, 38, RED, min(1, bp) * a)
+    # kill switch
+    kp = pop(t, 11.95, .4)
+    if kp > .01:
+        press = prog(u, 2.4, 2.5) * (1 - prog(u, 2.62, 2.8))
+        c.save(); c.translate(640, 880); c.scale(kp, kp)
+        rr(c, -170, 12, 340, 56, 18); c.set_source_rgb(*hx("2A3340")); c.fill()
+        glow(c, 0, -16, 200 + 60 * press, RED, .35 + .4 * press)
+        c.set_source(vgrad(-110 + 24 * press, 20, hx("FF8A8A"), hx("B71C1C"))); rr(c, -100, -90 + 26 * press, 200, 104 - 26 * press, 40); c.fill()
+        c.set_source_rgba(1, 1, 1, .5); c.set_line_width(5); c.arc(0, -70 + 26 * press, 70, math.pi * 1.15, math.pi * 1.7); c.stroke()
+        c.restore()
+        pill(c, "Coupe-circuit SKV0", 640, 985, 28, RED, min(1, kp))
+    if u >= 2.45:   # the cut: red shock rings from the button, the agent stops
+        for k in range(3):
+            r = prog(u, 2.45 + k * .12, 3.0)
+            if 0 < r < 1:
+                c.set_source_rgba(*RED, .8 * (1 - r)); c.set_line_width(10 * (1 - r) + 2); c.arc(640, 800, 60 + 900 * eout(r), 0, 2*math.pi); c.stroke()
+
 # ---------------------------------------------------------------- frame
 _cache = {}
 def caches(fx):
@@ -724,12 +824,13 @@ def render(t, frame_idx=0, scale=1.0, fx=True, lite=False):
         dag(c, t, -100, W + 100, 100, H - 100, 170, 2.6, 42, 28, .12, 8, 300)
         particles(c, t)
     sec = lambda a, b: fadewin(t, a, b, .3)
-    for (a, b, fn) in ((0, 3.05, scene1), (3.0, 10.05, scene23), (10.0, 15.6, scene4), (15.4, DUR + .1, scene5)):
+    s4 = lambda c, t: scene4(c, t - SH); s5 = lambda c, t: scene5(c, t - SH)
+    for (a, b, fn) in ((0, 3.05, scene1), (3.0, 10.05, scene23), (10.0, 10.0 + SH + .05, scene_vault), (10.0 + SH, 15.6 + SH, s4), (15.4 + SH, DUR + .1, s5)):
         if a <= t <= b:
             al = prog(t, a, a + .3) * (1 - prog(t, b - .3, b)) if a > 0 else (1 - prog(t, b - .3, b))
-            if fn is scene5: al = prog(t, a, a + .35)
+            if fn is s5: al = prog(t, a, a + .35)
             with alpha_group(c, al): fn(c, t)
-    rx, ry, rs, m, hop = robot_state(t)
+    rx, ry, rs, m, hop = robot_state_v(t)
     # the robot is drawn above the scenes; look direction
     robot(c, t, rx, ry, rs, m, 1.0, hop)
     if t < 3.0:
@@ -782,8 +883,9 @@ def main():
     if only == "--gif-only": return gif(out)
     # contact sheet from the PNG frames
     keys = [(1.9, "1 · Pas de carte"), (5.6, "2 · 402 + KAS sur le DAG"), (9.0, "3 · Vérifié, signal, SKIP"),
-            (13.3, "4 · Merkle + SK1 : VALID"), (14.4, "4 · TAMPERED"), (17.6, "5 · SESAME-K × Kaspa")]
-    tw, th = 640, 360; sheet = Image.new("RGB", (3 * tw + 4 * 20, 2 * (th + 54) + 20), (8, 12, 18)); d = ImageDraw.Draw(sheet)
+            (11.2, "4 · Mandat humain : 2 KAS max"), (12.15, "4 · Hors mandat"), (12.8, "4 · Coupe-circuit"),
+            (16.3, "5 · Merkle + SK1 : VALID"), (17.4, "5 · TAMPERED"), (20.6, "6 · SESAME-K × Kaspa")]
+    tw, th = 640, 360; sheet = Image.new("RGB", (3 * tw + 4 * 20, 3 * (th + 54) + 20), (8, 12, 18)); d = ImageDraw.Draw(sheet)
     for k, (t, lab) in enumerate(keys):
         b = io.BytesIO(); render(t, int(round(t * FPS)), 1.0, True).write_to_png(b); b.seek(0)
         im = Image.open(b).convert("RGB").resize((tw, th), Image.LANCZOS)

@@ -24,6 +24,8 @@ start_server() {  # $1 = log file; env already set by caller. Fails fast if the 
   done
   echo "server not ready after 30 s, see $1" >&2; exit 4
 }
+# Vault: the agent enforces the human mandate as soon as data/vault.json exists (site, demo-day, run-server). VAULT_STATE= (empty) disables it.
+vault_env() { if [ -z "${VAULT_STATE+x}" ] && [ -s "$PWD/data/vault.json" ]; then export VAULT_STATE="$PWD/data/vault.json"; echo "vault: mandat applique ($VAULT_STATE)" >&2; fi; }
 cmd="${1:-help}"
 case "$cmd" in
   setup)        # fresh Ubuntu laptop: venv + everything the site and the demo need (google-adk stays optional: requirements-adk.txt)
@@ -49,6 +51,7 @@ case "$cmd" in
     "$PYL" scripts/laptop.py preflight || { echo "demo-day annule : corrige les points rouges (ou Plan B : ./run.sh stage-replay)" >&2; exit 1; }
     GEM=""; grep -Eq '^GEMINI_API_KEY=.+' .env 2>/dev/null && GEM=1
     export KASPA_MODE=testnet ECON_MARGIN=0 ANCHOR_EVERY=0 LLM="${LLM:-$([ -n "$GEM" ] && echo auto || echo rules)}"
+    vault_env
     start_server .tmp/demo-day.log
     trap 'echo; echo "arret du serveur..."; kill $PID 2>/dev/null || true; wait $PID 2>/dev/null || true; exit 0' INT TERM
     URL="http://127.0.0.1:$PORT/site/"
@@ -70,6 +73,7 @@ Ctrl-C ici = arret propre du serveur.
 EOM
     wait $PID || true;;
   run-server)   # KASPA_MODE=mock (default) or testnet
+    vault_env
     echo $$ > .tmp/server.pid
     exec $PY -m uvicorn sesamek.app:app --host "$HOST" --port "$PORT";;
   run-agent)    # start auto loop on a running server
@@ -112,6 +116,7 @@ print('explain  :',d['llm']['explanation'][:200])"
   site)         # local website: server in the foreground, Ctrl-C stops it (KASPA_MODE=mock by default via .env)
     export MOCK_LOOPBACK_OPEN="${MOCK_LOOPBACK_OPEN:-1}"   # mock + loopback: no admin token to paste (ignored in testnet mode)
     export LLM="${LLM:-rules}"        # local Ollama is too slow here; override with LLM=auto|ollama|gemini
+    vault_env
     echo "SESAME-K site: http://$HOST:$PORT/site/   (dashboard: http://$HOST:$PORT/)"
     echo $$ > .tmp/server.pid
     exec $PY -m uvicorn sesamek.app:app --host "$HOST" --port "$PORT";;

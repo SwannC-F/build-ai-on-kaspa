@@ -4,7 +4,7 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 FIRST_PARTY = ["index.html", "style.css", "app.js"]
-ALLOWED_HOSTS = ("explorer-tn10.kaspa.org", "faucet-tn10.kaspanet.io")
+ALLOWED_HOSTS = ("explorer-tn10.kaspa.org", "faucet-tn10.kaspanet.io", "explorer.galleon-testnet.igralabs.com")
 URL = re.compile(r"""(?:https?:)?//[^\s"'<>)`]+""")
 
 

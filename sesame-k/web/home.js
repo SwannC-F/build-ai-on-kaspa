@@ -1,6 +1,6 @@
 // SESAME-K home visuals: slide carousel (deck v3) and video control. Same-origin media only (/site-media/...).
 const $ = id => document.getElementById(id);
-const N = 9, AUTO_MS = 5000;
+const N = 10, AUTO_MS = 5000;
 
 export function createHome() {
   const stage = $("slideStage"), dots = $("slideDots"), car = $("carousel");

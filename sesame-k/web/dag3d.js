@@ -219,6 +219,7 @@ export function createDag(env) {
     box.innerHTML = `<b>${env.esc(role)}</b><br>txid <code>${env.esc(n.txid)}</code><br>` +
       (mock ? `<span class="mut small">Transaction fictive (mode mock ou simulation) : elle n'existe pas sur la chaîne. Lien explorateur en mode testnet :</span><br><code>${env.esc(url)}</code>`
             : `<a class="tx" target="_blank" rel="noopener" href="${env.esc(url)}">Voir sur l'explorateur testnet-10</a>`) +
+      (n.txid ? ` <a class="tx" href="/site/explorer.html#tx=${encodeURIComponent(n.txid)}">explorateur local</a>` : "") +
       ` <button class="alt" id="dagClose">Fermer</button>`;
     box.hidden = false; $("dagClose").addEventListener("click", () => select(null));
   }
