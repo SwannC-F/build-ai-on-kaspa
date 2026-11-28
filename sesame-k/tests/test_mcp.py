@@ -13,7 +13,7 @@ from sesamek import mcp_server as M  # noqa: E402
 
 ENV = {"KASPA_MODE": "mock", "SESAMEK_URL": "none", "DB_PATH": ":memory:", "KASPA_PRIVKEY": "", "COLLECT": "0"}
 TOOLS = {"get_price_menu", "buy_signal", "get_market_brief", "run_trading_step", "verify_decision",
-         "anchor_now", "get_portfolio", "wallet_status"}
+         "anchor_now", "get_portfolio", "wallet_status", "get_track_record", "get_kaspa_network"}
 
 
 def run_session(fn, **over):
@@ -65,13 +65,13 @@ def test_price_menu():
         d, err = await call(client, "get_price_menu")
         assert not err and d["ok"] and d["mode"] == "mock"
         prices = {p["name"]: p["price_kas"] for p in d["paid"]}
-        assert prices["sentiment"] == 0.01 and prices["brief"] == 0.05
+        assert prices["sentiment"] == 0.2 and prices["brief"] == 0.25
         assert prices["orderbook"] == 0.2 and prices["volatility"] == 0.3
         assert "ticker" in d["free"] and d["pay_to"].startswith("kaspatest:")
     run_session(fn)
 
 
-@pytest.mark.parametrize("name,price", [("orderbook", 0.2), ("volatility", 0.3), ("sentiment", 0.01), ("brief", 0.05)])
+@pytest.mark.parametrize("name,price", [("orderbook", 0.2), ("volatility", 0.3), ("sentiment", 0.2), ("brief", 0.25)])
 def test_buy_signal_full_flow(name, price):
     async def fn(client, b):
         d, err = await call(client, "buy_signal", name=name)
@@ -96,7 +96,7 @@ def test_market_brief():
         assert not err and d["ok"], d
         assert d["fused_signal"]["action"] in ("BUY", "SELL", "HOLD")
         assert isinstance(d["explanation"], str) and d["explanation"]
-        assert d["payment"]["txid"].startswith("mock_") and d["payment"]["price_kas"] == pytest.approx(0.05)
+        assert d["payment"]["txid"].startswith("mock_") and d["payment"]["price_kas"] == pytest.approx(0.25)
         assert "news" in d["brief"]
     run_session(fn)
 

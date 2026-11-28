@@ -1,0 +1,9 @@
+# SESAME-K: real Kaspa testnet-10 transactions (28/11/2026, plan B / proof)
+faucet  1000 KAS -> agent  3f92b6be64f60a686d254a9459caf59fa3dbd1ca7a5c6093f2bd6cf7c8e7582b  https://explorer-tn10.kaspa.org/txs/3f92b6be64f60a686d254a9459caf59fa3dbd1ca7a5c6093f2bd6cf7c8e7582b
+x402 pay 0.25 KAS (brief, verify timed out: indexer lag)  e87413f8644509d4fb5905d7a2447667288f1cb0564b41f552e743c1ee4b6184  payload "sk_f9aafe9e5611d1ba"  https://explorer-tn10.kaspa.org/txs/e87413f8644509d4fb5905d7a2447667288f1cb0564b41f552e743c1ee4b6184
+x402 pay 0.25 KAS (brief, full e2e OK, unlock 9.1 s)       75d4eb6ce8c78a07e817bb7c4c082b687b886b88bc1187f81524e67adbb4c53b  https://explorer-tn10.kaspa.org/txs/75d4eb6ce8c78a07e817bb7c4c082b687b886b88bc1187f81524e67adbb4c53b
+anchor SK1 + merkle root 2c3d4631bfd2f05766176792a05e2b7cb5bb8337f2f55e90347a09f8d76e4963  2c9fe0c2eb3fceda2950a8f007cd6fe7dcee1e0a00043f977c3fdfb8eec327f2  https://explorer-tn10.kaspa.org/txs/2c9fe0c2eb3fceda2950a8f007cd6fe7dcee1e0a00043f977c3fdfb8eec327f2
+# explorer URL pattern not yet confirmed in a browser
+# --- run of the hardened codebase (28/11/2026 ~11:52 UTC, KASPA_MODE=testnet ./run.sh killer-demo) ---
+x402 pay 0.25 KAS (brief, killer-demo e2e OK, unlock 6.1 s, total 7.7 s)  cca4f68d4ab02eef392cca8cc37153a2190e92015c5e1ad77cba8032ed4b1364  https://explorer-tn10.kaspa.org/txs/cca4f68d4ab02eef392cca8cc37153a2190e92015c5e1ad77cba8032ed4b1364
+anchor SK1 + merkle root 62872c24bb162c19c27c0d1685c9f82a4c337a68c1c58b28f485ff0357f0c26f (verify right after anchor: pending, 30 s later: MATCH on-chain; track record VALID; tamper demo VALID -> TAMPERED)  08ad45f1e516ceb42999e8ce12f9e2cfb912c5c6387a788d84f1e05fc20ccfce  https://explorer-tn10.kaspa.org/txs/08ad45f1e516ceb42999e8ce12f9e2cfb912c5c6387a788d84f1e05fc20ccfce

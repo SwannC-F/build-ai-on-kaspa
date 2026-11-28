@@ -18,7 +18,7 @@ button.alt{background:#2a3566;color:var(--fg)}button.on{background:var(--ok)}
 .BUY{color:var(--ok)}.SELL{color:var(--bad)}.HOLD{color:var(--mut)}
 .lat{font-family:monospace;color:var(--warn)}svg{width:100%;height:120px}
 </style></head><body>
-<header><h1>SESAME-K</h1><span id="mode" class="badge mock">...</span>
+<header><h1>SESAME-K</h1><a href="/site/" style="color:#7ee0c3;margin:0 12px">Site Kaspa &rarr;</a><span id="mode" class="badge mock">...</span>
 <span class="stat">solde <b id="bal">-</b> KAS</span><span class="stat">dépensé <b id="spent">-</b> KAS</span>
 <span class="stat">prix <b id="price">-</b></span><span class="stat">LLM <b id="llm">-</b></span>
 <span class="stat">dernier paiement&rarr;accès <b id="lat" class="lat">-</b></span>
@@ -26,7 +26,7 @@ button.alt{background:#2a3566;color:var(--fg)}button.on{background:var(--ok)}
 <button id="autoBtn" class="alt" onclick="toggleAuto()">Auto : non</button>
 <button class="alt" onclick="post('/api/agent/burst',{n:5})">Rafale x5</button>
 <button class="alt" onclick="post('/api/anchor')">Ancrer la racine d'audit</button>
-<button id="briefBtn" onclick="killer()">Brief (0,05 KAS)</button></header>
+<button id="briefBtn" onclick="killer()">Brief (0,25 KAS)</button></header>
 <div id="kd" class="card" style="margin-bottom:12px;display:none"></div>
 <div class="grid">
 <div class="card"><h2>Paiements (402 &rarr; Kaspa)</h2><div id="pay"></div></div>
@@ -56,7 +56,7 @@ function chart(c){const s=$('chart');if(!c||c.length<2){s.innerHTML='';return}
  s.innerHTML=`<polyline fill="none" stroke="#49b6ff" stroke-width="2" points="${pt(v)}"/><polyline fill="none" stroke="#3ddc97" stroke-width="2" stroke-dasharray="4 3" points="${pt(n)}"/>`}
 async function verify(id,el){el.textContent='...';const r=await (await fetch('/api/verify/'+id)).json();
  const local=r.recomputed_hash&&r.stored_hash&&r.recomputed_hash===r.stored_hash;
- el.innerHTML=r.match&&r.anchored?'<b style="color:var(--ok)">MATCH on-chain</b>':r.anchored===false&&(r.match||local)?'<b style="color:var(--mut)">MATCH (local, pas encore ancré)</b>':r.match?'<b style="color:var(--ok)">MATCH</b>':'<b style="color:var(--bad)">PAS DE MATCH</b> <span class="mut">'+esc(r.reason||'')+'</span>'}
+ el.innerHTML=r.pending?'<b style="color:var(--mut)">en attente d\'indexation</b> <span class="mut">(ancrage non encore visible, réessayez)</span>':r.match&&r.anchored?'<b style="color:var(--ok)">MATCH on-chain</b>':r.anchored===false&&(r.match||local)?'<b style="color:var(--mut)">MATCH (local, pas encore ancré)</b>':r.match?'<b style="color:var(--ok)">MATCH</b>':'<b style="color:var(--bad)">PAS DE MATCH</b> <span class="mut">'+esc(r.reason||'')+'</span>'}
 async function refresh(){try{const s=await (await fetch('/api/state')).json();
  const m=$('mode');m.textContent=s.mode==='real'?'REAL TN10':'MOCK';m.className='badge '+(s.mode==='real'?'real':'mock');
  $('bal').textContent=s.balance_kas.toFixed(2);$('spent').textContent=s.spent_kas.toFixed(2);$('price').textContent=s.price.toFixed(5);

@@ -17,13 +17,13 @@ def test_prices_and_quote(run):
     async def go():
         sk, c = make()
         q = (await c.get("/signal/quote")).json()
-        assert q["v1"]["sentiment"]["kas"] == 0.01 and q["v1"]["brief"]["kas"] == 0.05
+        assert q["v1"]["sentiment"]["kas"] == 0.2 and q["v1"]["brief"]["kas"] == 0.25
         assert q["signals"]["orderbook"]["kas"] == 0.2          # legacy untouched
         r = await c.get("/v1/brief")
         a = r.json()["accepts"][0]
-        assert r.status_code == 402 and int(a["maxAmountRequired"]) == 5_000_000 and a["resource"] == "/v1/brief"
+        assert r.status_code == 402 and int(a["maxAmountRequired"]) == 25_000_000 and a["resource"] == "/v1/brief"
         a = (await c.get("/v1/sentiment")).json()["accepts"][0]
-        assert int(a["maxAmountRequired"]) == 1_000_000 and a["resource"] == "/v1/sentiment"
+        assert int(a["maxAmountRequired"]) == 20_000_000 and a["resource"] == "/v1/sentiment"
     run(go())
 
 
@@ -74,7 +74,7 @@ def test_killer_demo_flow(run):
         r = await c.post("/api/demo/killer")
         assert r.status_code == 200
         j = r.json()
-        assert j["pay"]["sompi"] == 5_000_000 and j["brief_summary"]["sentiment"] == "BULLISH"
+        assert j["pay"]["sompi"] == 25_000_000 and j["brief_summary"]["sentiment"] == "BULLISH"
         assert j["decision"]["signals_bought"][0]["name"] == "brief"
         assert j["decision"]["action"] in ("BUY", "HOLD") and j["total_ms"] < 5000
         st = (await c.get("/api/state")).json()

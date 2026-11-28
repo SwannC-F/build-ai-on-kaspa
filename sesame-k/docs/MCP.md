@@ -12,9 +12,9 @@ Official Python SDK (`mcp` 1.x, FastMCP; pinned `<2` because 2.x renamed FastMCP
 
 | Tool | Params | Spends | Does |
 |---|---|---|---|
-| `get_price_menu()` | - | no | prices of every paid signal (`/signal/orderbook` 0.2, `/signal/volatility` 0.3, `/v1/sentiment` 0.01, `/v1/brief` 0.05 KAS), free ones, pay-to address |
+| `get_price_menu()` | - | no | prices of every paid signal (`/signal/orderbook` 0.2, `/signal/volatility` 0.3, `/v1/sentiment` 0.2, `/v1/brief` 0.25 KAS), free ones, pay-to address |
 | `buy_signal(name)` | `name`: orderbook / volatility / sentiment / brief | yes | full x402 flow as the agent: 402, pay KAS, retry with txid, signal; returns signal, txid, latency_ms, unlock_ms, explorer_url |
-| `get_market_brief()` | - | 0.05 KAS | buys `/v1/brief`; returns brief, fused signal, explanation, payment |
+| `get_market_brief()` | - | 0.25 KAS | buys `/v1/brief`; returns brief, fused signal, explanation, payment |
 | `run_trading_step()` | - | yes | one agent cycle (choose, pay, decide, paper trade, hash); returns the decision |
 | `verify_decision(decision_id)` | `decision_id`: str | no | re-hash + merkle proof + on-chain payload check; `not_anchored_yet` until `anchor_now` |
 | `anchor_now()` | - | tiny fee | anchors the merkle root of pending decisions |

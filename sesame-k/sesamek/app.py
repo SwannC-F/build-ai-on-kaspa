@@ -1,6 +1,7 @@
 """FastAPI wiring. create_app() is used by uvicorn (module-level `app`) and tests."""
 import asyncio
 import json
+import os
 import secrets
 import time
 from contextlib import asynccontextmanager
@@ -8,7 +9,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from . import server as srv
 from .agent import Agent, anchor_root, verify_decision
@@ -21,9 +22,18 @@ from .market import Market
 from .paper import PaperBroker
 from .ratelimit import RateLimiter
 from .store import Store
+from . import trackrecord as tr
+from .intel.kaspa_features import kaspa_features
 from .strategy import MACross
 
 STATIC = Path(__file__).parent / "static"
+WEB = Path(__file__).resolve().parent.parent / "web"
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
+DAA_MOCK_START = 604_396_941                           # fixture DAA, advanced at the nominal 10 blocks/s in mock mode
+T_START = time.time()
+FAUCET_URL = "https://faucet-tn10.kaspanet.io/"      # to confirm
+MCP_TOOLS = ["get_price_menu", "buy_signal", "get_market_brief", "run_trading_step", "verify_decision", "anchor_now",
+             "get_portfolio", "wallet_status", "get_track_record", "get_kaspa_network"]
 
 
 class CollectorMarket:
@@ -51,6 +61,9 @@ class SK:
         self.agent = None
         self.limiter = RateLimiter()
         self.demo_last = 0.0
+        self.tr_tx = {}                    # confirmed anchor payloads by txid (immutable once accepted)
+        self.tr_resp = (None, None, 0.0)   # (store.seq at compute time, response, monotonic time)
+        self.tr_lock = asyncio.Lock()      # single-flight: concurrent viewers share one verification
 
 
 def create_app(settings=None, chain=None, market=None, agent_client=None):
@@ -59,7 +72,7 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
 
     @asynccontextmanager
     async def lifespan(app):
-        client = agent_client or httpx.AsyncClient(base_url=s.base_url, timeout=30)
+        client = agent_client or httpx.AsyncClient(base_url=s.base_url, timeout=90)
         sk.agent = Agent(sk, client)
         if s.collect:
             sk.collectors.start()
@@ -79,6 +92,9 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     def admin_denied(request: Request):
         """State-changing / spending endpoints. X-Admin-Token (env ADMIN_TOKEN) is enforced whenever set, and is
         mandatory in testnet mode (no token configured -> refuse). Mock mode without a token is open (spends nothing)."""
+        if (s.mock_loopback_open and s.mode == "mock" and request.client and request.client.host in LOOPBACK
+                and not any(h in request.headers for h in ("x-forwarded-for", "forwarded", "x-real-ip"))):
+            return None      # local mock site: nothing real is spent, so the jury does not need to paste a token
         if s.admin_token:
             if not secrets.compare_digest(request.headers.get("x-admin-token", ""), s.admin_token):
                 return JSONResponse({"error": "admin_token_required"}, status_code=401)
@@ -107,7 +123,7 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
                 "spent_kas": sk.broker.kas_spent, "spent_hour_kas": sk.store.spent_last_hour() / SOMPI,
                 "prices": s.prices, "price": price, "market_source": src, "auto": bool(sk.agent and sk.agent.auto),
                 "llm_provider": sk.llm.last_provider, "pnl": sk.broker.snapshot(price, price),
-                "curve": sk.broker.curve[-200:], "payments": sk.store.payments(30),
+                "curve": list(sk.broker.curve)[-200:], "payments": sk.store.payments(30),
                 "decisions": [{**json.loads(d["json"]), "hash": d["hash"], "batch_id": d["batch_id"]}
                               for d in sk.store.decisions(20)],
                 "batches": [{**b, "url": s.explorer_tx(b["txid"])} for b in sk.store.batches(10)],
@@ -116,12 +132,11 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     @app.get("/api/stream")
     async def stream(request: Request, since: int = 0):
         async def gen():
-            i = since
+            i = since                      # next event id wanted (ids are monotonic, see Store.seq)
             while not await request.is_disconnected():
-                while i < len(sk.store.events):
-                    e = sk.store.events[i]
+                for e in sk.store.events_since(i):
                     yield f"data: {json.dumps(e)}\n\n"
-                    i += 1
+                    i = e["i"] + 1
                 await asyncio.sleep(0.3)
         return StreamingResponse(gen(), media_type="text/event-stream")
 
@@ -143,13 +158,19 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     async def auto(request: Request, body: dict):
         if (d := admin_denied(request)):
             return d
-        return {"auto": sk.agent.set_auto(body.get("on", False))}
+        on = (body or {}).get("on", False)
+        if not isinstance(on, bool):
+            return JSONResponse({"error": "invalid_on", "hint": "'on' must be a JSON boolean"}, status_code=400)
+        return {"auto": sk.agent.set_auto(on)}
 
     @app.post("/api/agent/burst")
     async def burst(request: Request, body: dict | None = None):
         if (d := admin_denied(request)):
             return d
-        n = max(1, min(int((body or {}).get("n", 5)), 10))
+        try:
+            n = max(1, min(int((body or {}).get("n", 5)), 10))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "invalid_n", "hint": "'n' must be an integer 1..10"}, status_code=400)
         return await sk.agent.burst(n)
 
     @app.post("/api/anchor")
@@ -188,10 +209,130 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
             await col.run_once("news")
         return await sk.agent.brief_cycle()
 
+    def menu_items():
+        items = [{"name": "ticker", "path": "/signal/ticker", "kas": 0, "description": "Prix et tendance (gratuit)"}]
+        descr = {"orderbook": "Signal carnet d'ordres", "volatility": "Signal volatilite",
+                 "sentiment": "Sentiment des titres crypto", "brief": "Brief complet: marche, chaine, sentiment, signal fusionne"}
+        for n in srv.PAID_ALL:
+            kas = (s.v1_prices if n in srv.V1 else s.prices)[n]
+            items.append({"name": n, "path": srv.route(n), "kas": kas, "description": descr[n]})
+        return items
+
+    async def price_now():
+        candles, _ = await sk.market.candles()
+        return candles[-1]["c"]
+
+    TR_TTL_S = 30.0
+
+    async def track_record():
+        """Cached view: reused for 30 s while nothing changed (store.seq); confirmed anchor txs are never re-fetched."""
+        async with sk.tr_lock:
+            seq, resp, t0 = sk.tr_resp
+            if resp is not None and seq == sk.store.seq and time.monotonic() - t0 < TR_TTL_S:
+                return resp
+            seq = sk.store.seq
+            p = await price_now()
+            resp = await tr.verify_track_record(sk.store, sk.chain, pnl=sk.broker.snapshot(p, p), tx_cache=sk.tr_tx)
+            sk.tr_resp = (seq, resp, time.monotonic())
+            return resp
+
+    @app.get("/api/kaspa/features")
+    async def kaspa_feat():
+        """Free, read-only Kaspa network features (mock fixture offline; mainnet REST read-only in live mode)."""
+        f = await asyncio.to_thread(kaspa_features, s.mode == "mock")
+        v = f.get("values", {})
+        mock = f.get("mode") != "live"
+        daa = f.get("daa")
+        if daa is None and mock:        # mock/fixture: a counter at the nominal 10 blocks/s (clearly labelled mock)
+            daa = DAA_MOCK_START + int((time.time() - T_START) * 10)
+        return {**f, "mock": mock, "ts": int(f.get("timestamp") or time.time()), "daa": daa,
+                "bps": v.get("bps"), "fee_sompi_per_gram": {"priority": v.get("fee_priority_sompi_per_gram"),
+                                                             "normal": v.get("fee_normal_sompi_per_gram")},
+                "hashrate_hs": v.get("hashrate_hs")}
+
+    @app.get("/api/wallet")
+    async def wallet():
+        """PUBLIC wallet data only: addresses, balances, UTXOs. Never a key."""
+        bal = await sk.chain.balance()
+        utxos = await sk.chain.utxo_list(50)
+        return {"mock": s.mode != "testnet", "network": "kaspa-testnet-10", "agent_addr": s.agent_addr,
+                "server_addr": s.server_addr, "balance_kas": bal / SOMPI, "server_balance_kas": None,
+                "utxo_count": len(utxos), "utxos": utxos, "faucet_url": FAUCET_URL, "faucet_url_status": "to-confirm"}
+
+    @app.get("/api/trackrecord")
+    async def trackrecord_view():
+        return await track_record()
+
+    @app.get("/api/trackrecord/tamper-demo")
+    async def trackrecord_tamper():
+        """Read-only: tampers an in-memory COPY of a decision and shows VALID -> TAMPERED. The real log is untouched."""
+        return await tr.tamper_demo(sk.store, sk.chain)
+
+    @app.get("/api/x402/menu")
+    async def x402_menu():
+        items = menu_items()
+        return {"network": "kaspa-testnet-10", "payTo": s.server_addr, "items": items,
+                "headers": {"ours": "X-PAYMENT (txid or base64 {txid,request_id})",
+                            "upstream_v2": "PAYMENT-SIGNATURE accepted in legacy shape only; native settlement not implemented"},
+                "challenge_headers": ["payment-required (x402 v1 body)", "payment-required-v2 (kaspa-x402 shape)"]}
+
+    @app.post("/api/x402/buy")
+    async def x402_buy(request: Request, body: dict):
+        if (d := admin_denied(request)):
+            return d
+        name = (body or {}).get("name")
+        if name not in srv.PAID_ALL:
+            return JSONResponse({"error": "unknown_or_free_signal", "paid": list(srv.PAID_ALL)}, status_code=400)
+        try:
+            sig, info = await sk.agent.buy(name)
+        except Exception as e:  # budget, payment rejected, network guard
+            msg = str(e)[:200]
+            return JSONResponse({"ok": False, "error": msg}, status_code=409 if "budget" in msg else 502)
+        return {"ok": True, "name": name, "txid": info["txid"], "request_id": info["request_id"],
+                "kas": info["sompi"] / SOMPI, "mode": "real" if s.mode == "testnet" else "mock",
+                "total_ms": info["total_ms"], "unlock_ms": info["unlock_ms"], "url": info["url"], "signal": sig,
+                "challenge": {"status": 402, "request_id": info["request_id"], "price_kas": info["sompi"] / SOMPI,
+                              "payTo": info.get("payTo"), "resource": srv.route(name),
+                              "challenge_ms": info.get("challenge_ms")},
+                "pay_ms": info.get("pay_ms")}
+
+    @app.get("/api/integrations")
+    async def integrations():
+        return {"mcp": {"tools": len(MCP_TOOLS), "names": MCP_TOOLS, "transport": "stdio|streamable-http",
+                        "command": "./run.sh mcp"},
+                "adk": {"agent": "sesame_k_trader", "model": "gemini-2.5-flash", "command": "./run.sh adk-demo",
+                        "key_present": bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))}}
+
+    @app.get("/.well-known/agent.json")
+    async def agent_card(request: Request):
+        """Agent card: identity = Kaspa testnet address; x402 endpoints and prices; MCP; verifiable track-record stats."""
+        try:
+            stats = (await track_record())["summary"]
+        except Exception:  # noqa: BLE001
+            stats = None
+        base = str(request.base_url).rstrip("/")
+        return {"name": "SESAME-K", "version": "0.1.0", "network": "kaspa-testnet-10", "paper_only": True,
+                "description": "Agent de trading papier qui achete ses signaux en micropaiements Kaspa (x402) et dont chaque decision est ancree on-chain.",
+                "address": s.agent_addr, "mock": s.mode != "testnet",
+                "payment": {"scheme": "x402", "network": "kaspa-testnet-10", "asset": "KAS", "payTo": s.server_addr,
+                            "menu": "/api/x402/menu", "headers": ["X-PAYMENT", "PAYMENT-SIGNATURE (legacy shape)"],
+                            "endpoints": [{"path": i["path"], "kas": i["kas"]} for i in menu_items()]},
+                "mcp": {"tools": MCP_TOOLS, "transport": "stdio|streamable-http", "command": "./run.sh mcp"},
+                "skills": [{"name": n} for n in ("get_price_menu", "buy_signal", "get_track_record", "get_kaspa_network")],
+                "trackrecord": {"endpoint": "/api/trackrecord", "summary": stats},
+                "site": f"{base}/site/"}
+
+    @app.get("/site", include_in_schema=False)
+    async def site_redirect():
+        return RedirectResponse("/site/")
+
     @app.get("/", response_class=HTMLResponse)
     async def index():
         return (STATIC / "dashboard.html").read_text()
 
+    from fastapi.staticfiles import StaticFiles      # mounted last: API routes win
+    if WEB.is_dir():
+        app.mount("/site", StaticFiles(directory=WEB, html=True), name="site")
     return app
 
 

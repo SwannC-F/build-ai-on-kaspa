@@ -1,10 +1,30 @@
 """Settings. Reads .env (never printed) then os.environ. TESTNET-10 only."""
 import os
+from urllib.parse import urlparse
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOMPI = 100_000_000
+MIN_TESTNET_PRICE_KAS = 0.15   # KIP-9 storage mass floor (research/TESTNET_FINDINGS.md)
+
+
+def parse_env_value(raw: str) -> str:
+    """Value part of a KEY=VALUE .env line. Strips surrounding whitespace and an inline comment
+    ("VALUE   # comment": a '#' preceded by whitespace). A '#' glued to the value stays (tokens may contain it).
+    A quoted value ("..." or '...') is taken up to its closing quote, so a '#' inside quotes is kept."""
+    v = raw.strip()
+    if v[:1] in ("'", '"'):
+        end = v.find(v[0], 1)
+        if end > 0:
+            return v[1:end]
+    m = re.search(r"\s#", v)
+    if m:
+        v = v[:m.start()]
+    elif v.startswith("#"):
+        v = ""
+    return v.strip()
 
 
 def read_env_file(path=None):
@@ -13,9 +33,11 @@ def read_env_file(path=None):
     if p.exists():
         for line in p.read_text().splitlines():
             line = line.strip()
+            if line.startswith("export "):
+                line = line[7:].lstrip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                d[k.strip()] = v.strip()
+                d[k.strip()] = parse_env_value(v)
     return d
 
 
@@ -38,7 +60,7 @@ class Settings:
     agent_addr: str = "kaspatest:qmockagent0000000000000000000000000000000000000000000000agent"
     server_addr: str = "kaspatest:qmockserver00000000000000000000000000000000000000000000server"
     prices: dict = field(default_factory=lambda: {"orderbook": 0.2, "volatility": 0.3})
-    v1_prices: dict = field(default_factory=lambda: {"sentiment": 0.01, "brief": 0.05})
+    v1_prices: dict = field(default_factory=lambda: {"sentiment": 0.2, "brief": 0.25})
     strategy: str = "ma_cross"              # ma_cross | fused (agent cycle strategy)
     collect: bool = True                    # background collectors inside the server process
     collect_scale: float = 1.0              # multiplies collector intervals (tests/demo)
@@ -59,8 +81,20 @@ class Settings:
     base_url: str = "http://127.0.0.1:8402"
     admin_token: str = field(default="", repr=False)   # SECRET: X-Admin-Token for /api/agent/*, /api/anchor, /api/demo/*
     demo_cooldown_s: float = 3.0
+    mock_loopback_open: bool = False        # MOCK_LOOPBACK_OPEN=1 (./run.sh site): mock mode + loopback client skips the admin token
     rl_challenge_per_min: int = 120         # 402 issuance per client
     rl_verify_per_min: int = 30             # payment verification attempts per client
+    # --- chain hardening (KASPA_DEEP_ANALYSIS section 4). Real-network behaviour is UNTESTED until TN10 is funded.
+    fee_floor: float = 100.0                # sompi/gram: fee rate = max(get_fee_estimate, this), never hardcoded
+    fee_bucket: str = "normal"              # which get_fee_estimate bucket to read: priority | normal | low
+    fee_headroom: float = 1.2               # exact pre-split UTXOs carry price + headroom * est. fee (rest is absorbed)
+    exact_slack_sompi: int = 500_000        # a UTXO within [price+fee, price+fee+slack] counts as "exact" (no change)
+    min_change_sompi: int = 20_000_000      # change path only if change >= this (default 0.2 KAS) and storage mass ok
+    max_fee_sompi: int = 5_000_000          # refuse to sign a tx whose fee exceeds this (guards silent dust-burn)
+    split_per_price: int = 4                # exact UTXOs created per signal price by split
+    anchor_sompi: int = 20_000_000          # amount an anchor tx sends to the agent itself
+    wrpc_verify: bool = False               # optional wRPC mempool lookup before REST in get_tx (REST stays default)
+    mock_strict_utxo: bool = False          # mock chain enforces the same UTXO/storage-mass rules as testnet
 
     def explorer_tx(self, txid: str) -> str | None:
         if not txid or txid.startswith("mock_"):
@@ -79,6 +113,10 @@ def load_settings(env_path=None, environ=None) -> Settings:
     if s.mode not in ("mock", "testnet"):
         raise NetworkGuardError("KASPA_MODE must be mock or testnet")
     s.rest = g("KASPA_REST", s.rest).rstrip("/")
+    if s.mode == "testnet":                 # testnet-10 only: reads (get_tx, balance, utxo) must not silently hit mainnet
+        host = (urlparse(s.rest).hostname or "").lower()
+        if not (("tn10" in host or "testnet" in host) and host != "api.kaspa.org"):
+            raise NetworkGuardError(f"REFUSED: KASPA_REST host '{host}' is not a testnet-10 host (needs 'tn10' or 'testnet')")
     s.privkey = g("AGENT_PRIVKEY") or g("KASPA_PRIVKEY", "")
     if s.mode == "testnet":
         s.agent_addr = g("AGENT_ADDR") or g("KASPA_ADDRESS", "")
@@ -91,7 +129,13 @@ def load_settings(env_path=None, environ=None) -> Settings:
     guard_address(s.agent_addr)
     guard_address(s.server_addr)
     s.prices = {"orderbook": float(g("PRICE_ORDERBOOK", 0.2)), "volatility": float(g("PRICE_VOLATILITY", 0.3))}
-    s.v1_prices = {"sentiment": float(g("PRICE_SENTIMENT", 0.01)), "brief": float(g("PRICE_BRIEF", 0.05))}
+    s.v1_prices = {"sentiment": float(g("PRICE_SENTIMENT", 0.2)), "brief": float(g("PRICE_BRIEF", 0.25))}
+    if s.mode == "testnet":
+        low = {n: p for n, p in {**s.prices, **s.v1_prices}.items() if p < MIN_TESTNET_PRICE_KAS}
+        if low:
+            raise NetworkGuardError(
+                f"REFUSED: price(s) {low} KAS below {MIN_TESTNET_PRICE_KAS} KAS. KIP-9 storage mass makes such a payment "
+                "non-standard (rejected) on Kaspa L1; measured on TN10: 0.01 and 0.05 KAS cannot be paid, 0.2 KAS and up can.")
     s.strategy = g("STRATEGY", "ma_cross")
     s.collect = g("COLLECT", "1") not in ("0", "false", "no")
     s.collect_scale = float(g("COLLECT_SCALE", 1.0))
@@ -110,7 +154,20 @@ def load_settings(env_path=None, environ=None) -> Settings:
     s.db_path = g("DB_PATH", ":memory:" if s.mode == "mock" else str(ROOT / "ledger.db"))
     s.base_url = g("BASE_URL", f"http://127.0.0.1:{s.port}")
     s.admin_token = g("ADMIN_TOKEN", "")
+    s.mock_loopback_open = g("MOCK_LOOPBACK_OPEN", "0").lower() in ("1", "true", "yes", "on")
     s.demo_cooldown_s = float(g("DEMO_COOLDOWN_S", 3 if s.mode == "mock" else 15))
     s.rl_challenge_per_min = int(g("RL_CHALLENGE_PER_MIN", 120))
     s.rl_verify_per_min = int(g("RL_VERIFY_PER_MIN", 30))
+    s.fee_floor = float(g("FEE_FLOOR_SOMPI_PER_GRAM", 100))
+    s.fee_bucket = g("FEE_BUCKET", "normal").lower()
+    if s.fee_bucket not in ("priority", "normal", "low"):
+        raise NetworkGuardError("FEE_BUCKET must be priority, normal or low")
+    s.fee_headroom = float(g("FEE_HEADROOM", 1.2))
+    s.exact_slack_sompi = int(g("EXACT_SLACK_SOMPI", 500_000))
+    s.min_change_sompi = int(round(float(g("MIN_CHANGE_KAS", 0.2)) * SOMPI))
+    s.max_fee_sompi = int(g("MAX_FEE_SOMPI", 5_000_000))
+    s.split_per_price = int(g("SPLIT_PER_PRICE", 4))
+    s.anchor_sompi = int(round(float(g("ANCHOR_KAS", 0.2)) * SOMPI))
+    s.wrpc_verify = g("WRPC_VERIFY", "0").lower() in ("1", "true", "yes", "on")
+    s.mock_strict_utxo = g("MOCK_STRICT_UTXO", "0").lower() in ("1", "true", "yes", "on")
     return s

@@ -40,6 +40,7 @@ class Collectors:
         self.market: Optional[dict] = None
         self.chain: Optional[dict] = None
         self.whales: list[dict] = []
+        self.net: Optional[dict] = None         # kaspa_features(): BPS / fees / health, refreshed with the chain pulse
         self.backtest: Optional[dict] = None
         self.injected: list[dict] = []          # demo headlines (mock only), always shown first
         self.status: dict[str, dict] = {k: {"ts": 0, "ok": None, "error": "", "runs": 0} for k in INTERVALS}
@@ -63,6 +64,11 @@ class Collectors:
 
     def _chain(self):
         self.chain = onchain.fetch_chain_pulse(mock=self.mock)
+        try:
+            from .kaspa_features import kaspa_features
+            self.net = kaspa_features(mock=self.mock)
+        except Exception:  # noqa: BLE001 - features are an add-on, never fatal
+            self.net = None
 
     def _whales(self):
         self.whales = onchain.watch_whales(mock=self.mock)
@@ -128,10 +134,10 @@ class Collectors:
         return (self.market or {}).get("candles", [])
 
     def signal(self) -> dict:
-        return fusion.fuse(self.candles(), self.sentiment, self.chain, self.whales)
+        return fusion.fuse(self.candles(), self.sentiment, self.chain, self.whales, self.net)
 
     def signals_for_strategy(self) -> dict:
-        return {"sentiment": self.sentiment, "chain": self.chain, "whales": self.whales}
+        return {"sentiment": self.sentiment, "chain": self.chain, "whales": self.whales, "net": self.net}
 
     def timeline(self) -> list[dict]:
         """News + per-item rule score for the dashboard timeline."""

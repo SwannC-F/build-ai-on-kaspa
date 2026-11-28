@@ -10,6 +10,16 @@ from .intel import fusion
 from .server import route
 
 
+PENDING_RETRY_S = 60.0
+
+
+def _err(r):
+    try:
+        return r.json().get("error")
+    except Exception:
+        return None
+
+
 class Agent:
     def __init__(self, sk, client):
         self.sk, self.client = sk, client
@@ -17,14 +27,21 @@ class Agent:
         self._task = None
         self.n = 0
         self.lock = asyncio.Lock()
+        self.buy_lock = asyncio.Lock()      # serializes budget check -> pay -> verify so concurrent buys cannot overspend
 
     async def buy(self, name):
-        """Full x402 dance. Returns (signal_json, info)."""
+        """Full x402 dance. Returns (signal_json, info). The hourly cap is checked and the spend recorded
+        (server add_payment) under one lock: concurrent callers queue instead of all seeing the same budget."""
+        async with self.buy_lock:
+            return await self._buy(name)
+
+    async def _buy(self, name):
         sk = self.sk
         t0 = time.time()
         r = await self.client.get(route(name))
         if r.status_code != 402:
             raise RuntimeError(f"expected 402, got {r.status_code}")
+        t_402 = time.time()
         acc = r.json()["accepts"][0]
         guard_address(acc["payTo"])
         sompi = int(acc["maxAmountRequired"])
@@ -34,12 +51,21 @@ class Agent:
         txid = await sk.chain.pay(acc["payTo"], sompi, bytes.fromhex(acc["extra"]["payload_hex"]))
         t_pay = time.time()
         r2 = await self.client.get(route(name), headers={"X-PAYMENT": txid})
+        deadline, delay = time.time() + PENDING_RETRY_S, 2.0
+        while r2.status_code == 402 and _err(r2) == "payment_pending" and time.time() < deadline:
+            await asyncio.sleep(delay)            # indexer lag: retry the SAME X-PAYMENT with backoff
+            delay = min(delay * 1.5, 8.0)
+            r2 = await self.client.get(route(name), headers={"X-PAYMENT": txid})
         if r2.status_code != 200:
             raise RuntimeError(f"payment rejected: {r2.json().get('error')}")
         total_ms = int((time.time() - t0) * 1000)
         unlock_ms = int((time.time() - t_pay) * 1000)
+        try:   # server-reported verify latency excludes the LLM explanation wait (see server.serve_v1)
+            unlock_ms = int(r2.headers.get("x-sk-unlock-ms", unlock_ms))
+        except (TypeError, ValueError):
+            pass
         self.sk.broker.kas_spent += sompi / SOMPI
-        info = {"name": name, "txid": txid, "request_id": acc["extra"]["request_id"], "sompi": sompi,
+        info = {"name": name, "txid": txid, "request_id": acc["extra"]["request_id"], "sompi": sompi, "payTo": acc["payTo"], "challenge_ms": int((t_402 - t0) * 1000), "pay_ms": int((t_pay - t_402) * 1000),
                 "total_ms": total_ms, "unlock_ms": unlock_ms, "url": sk.s.explorer_tx(txid)}
         sk.store.emit("paid_call", info)
         return r2.json(), info
@@ -185,8 +211,10 @@ async def verify_decision(sk, did):
     if not A.verify_proof(row["hash"], proof, b["root"]):
         return {**res, "match": False, "reason": "merkle_proof_failed"}
     tx = await sk.chain.get_tx(b["txid"])
-    if not tx:
-        return {**res, "match": False, "anchored": True, "reason": "anchor_tx_not_found"}
+    if not tx or (not tx["payload"] and sk.s.mode == "testnet"):
+        # anchored locally, but the indexer does not show the tx / its payload yet: pending, neither NO MATCH nor TAMPERED
+        return {**res, "match": None, "pending": True, "anchored": True, "anchor_txid": b["txid"], "root": b["root"],
+                "url": sk.s.explorer_tx(b["txid"]), "reason": "anchor_pending_indexation"}
     onchain = tx["payload"].hex()
     ok = onchain == A.anchor_payload(b["root"]).hex()
     return {**res, "match": ok, "anchored": True, "root": b["root"], "anchor_txid": b["txid"], "onchain_payload": onchain,

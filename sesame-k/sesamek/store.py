@@ -22,13 +22,27 @@ class Store:
         with self.lock:
             self.db.executescript(SCHEMA)
         self.events: list[dict] = []
+        self.seq = 0                       # monotonically increasing event id (never reused after a trim)
 
     # events
     def emit(self, kind, data):
-        self.events.append({"i": len(self.events), "ts": time.time(), "kind": kind, "data": data})
+        self.events.append({"i": self.seq, "ts": time.time(), "kind": kind, "data": data})
+        self.seq += 1
         if len(self.events) > 2000:
             del self.events[:500]
         return self.events[-1]
+
+    def events_since(self, since):
+        """Events with i >= since (ids are increasing, so bisect on the list)."""
+        ev = self.events
+        lo, hi = 0, len(ev)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if ev[mid]["i"] < since:
+                lo = mid + 1
+            else:
+                hi = mid
+        return ev[lo:]
 
     # challenges
     MAX_LIVE_CHALLENGES = 2000        # unused + unexpired rows; beyond this new challenges are refused (429)

@@ -10,7 +10,8 @@ pytest.importorskip("google.adk")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 EXPECTED = {"get_price_menu", "buy_signal", "get_market_brief", "run_trading_step",
-            "verify_decision", "anchor_now", "get_portfolio", "wallet_status"}
+            "verify_decision", "anchor_now", "get_portfolio", "wallet_status",
+            "get_track_record", "get_kaspa_network"}
 
 
 def test_root_agent_builds():

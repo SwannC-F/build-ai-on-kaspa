@@ -2,6 +2,7 @@
 except that the *choice of which signals to buy* is recorded in the decision."""
 import json
 import re
+import time
 
 import httpx
 
@@ -43,6 +44,7 @@ class LLM:
     def __init__(self, s):
         self.s = s
         self.last_provider = "rules"
+        self._down = {}                      # provider -> monotonic time until which it is skipped (circuit breaker)
 
     def _order(self):
         if self.s.llm == "rules":
@@ -66,18 +68,23 @@ class LLM:
                 "options": {"num_predict": 120}}
         if as_json:
             body["format"] = "json"
-        async with httpx.AsyncClient(timeout=15) as c:
+        async with httpx.AsyncClient(timeout=3) as c:
             r = await c.post(f"{self.s.ollama_url}/api/generate", json=body)
         r.raise_for_status()
         return r.json()["response"]
 
+    BREAKER_S = 60.0                         # after one failure/timeout a provider is skipped for this long
+
     async def _ask(self, prompt, as_json):
         for prov in self._order():
+            if self._down.get(prov, 0) > time.monotonic():
+                continue
             try:
                 text = await (self._gemini if prov == "gemini" else self._ollama)(prompt, as_json)
                 self.last_provider = prov
                 return text
             except Exception:
+                self._down[prov] = time.monotonic() + self.BREAKER_S
                 continue
         return None
 

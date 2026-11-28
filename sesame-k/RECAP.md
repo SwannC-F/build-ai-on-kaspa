@@ -1,36 +1,48 @@
 # SESAME-K : récap pour l'équipe
 
-*Hackathon « Build AI on Kaspa » (GDG EPITA × GDG ESIEA), 28/11/2026, thème Finance × IA sur Kaspa. État au 28/11 ~11 h 15.*
+*Hackathon « Build AI on Kaspa » (GDG EPITA × GDG ESIEA), 28/11/2026, thème Finance × IA sur Kaspa. État au 28/11 ~12 h 10.*
 
 ## Le projet en une phrase
 **Un agent de trading IA qui achète ses signaux de marché à l'appel, payés en KAS sur Kaspa, et qui ancre chaque décision sur la blockchain pour avoir un historique vérifiable.**
 
 ## Pourquoi c'est intéressant (angle jury)
 - **Les agents IA ne peuvent pas avoir de carte bancaire.** Avec Kaspa, ils peuvent payer chaque requête de données en quelques centaines de millisecondes (10 blocs/s), ce qui rend le paiement à l'appel réaliste.
-- **Protocole x402 (HTTP 402 Payment Required)** : le serveur répond « paie 0,05 KAS ». L'agent paie sur le testnet-10 avec l'id de la requête dans la transaction, puis réessaie avec le txid. Le serveur vérifie on-chain et renvoie le signal.
+- **Protocole x402 (HTTP 402 Payment Required)** : le serveur répond « paie 0,25 KAS ». L'agent paie sur le testnet-10 avec l'id de la requête dans la transaction, puis réessaie avec le txid. Le serveur vérifie on-chain et renvoie le signal.
 - **IA vérifiable** : les décisions sont hachées (SHA-256), regroupées en racine de Merkle et ancrées dans une transaction Kaspa (préfixe `SK1`). N'importe qui peut vérifier qu'un historique n'a pas été retouché après coup.
-- **Sponsors** : Kaspa (paiements + ancrage), Google (Gemini 2.5 Flash, et bientôt un agent Google ADK via MCP).
+- **Sponsors** : Kaspa (paiements + ancrage), Google (Gemini 2.5 Flash + agent Google ADK qui utilise SESAME-K via MCP).
 
 ## Ce qui marche aujourd'hui
 | Bloc | Statut |
 |---|---|
-| Serveur x402 : signaux payants `/signal/*`, `/v1/sentiment` (0,01 KAS), `/v1/brief` (0,05 KAS) | ✅ testé, anti-rejeu, anti-sous-paiement |
+| Serveur x402 : signaux payants `/signal/*`, `/v1/sentiment` (0,2 KAS), `/v1/brief` (0,25 KAS) | ✅ testé, anti-rejeu, anti-sous-paiement |
 | Agent : achète, décide, passe un ordre papier, explique (Gemini → Ollama → règles) | ✅ |
-| Ancrage on-chain des décisions + bouton « Vérifier le hash » | ✅ en mock ; testnet prêt, pas encore exécuté |
+| Ancrage on-chain des décisions + bouton « Vérifier le hash » | ✅ **exécuté sur testnet-10** (racine SK1 relue on-chain = MATCH) |
 | Couche intel : actus RSS (CoinDesk, Cointelegraph, Decrypt, Kaspa Medium, releases rusty-kaspa), sentiment IA, prix KAS spot sur 5 exchanges, pouls de la chaîne Kaspa, watchlist d'adresses | ✅ vérifiés en direct |
 | Stratégie fusionnée : 0,5 momentum + 0,35 sentiment + 0,15 on-chain, avec explication chiffrée | ✅ |
 | Backtest honnête (frais + slippage, vs buy-and-hold, non optimisé) | ✅ |
 | Tableau de bord en français : paiements, latence, rafale x5, actus, alertes, backtest | ✅ |
 | Mode mock (la démo ne peut pas planter sur scène) | ✅ |
-| Tests | ✅ 148 tests verts |
-| Serveur MCP + agent Google ADK + SDK JS Kaspa | 🔧 en construction (11 h 15) |
-| Vrai paiement sur testnet-10 | ⏳ attend des KAS du faucet |
+| Tests | ✅ 286 tests verts |
+| Serveur MCP (10 outils) + agent Google ADK | ✅ câblage testé ; conversation ADK non exécutée (clé Gemini) |
+| Site web local `/site/` (réseau Kaspa, portefeuille, marché x402, agent, track record) + `./run.sh site` | ✅ servi et testé par curl ; lecture WASM dans un vrai navigateur non testée |
+| Vérifieur de track record (VALID / TAMPERED / PENDING / MISSING_ON_CHAIN) + démo de falsification | ✅ **sur testnet réel** : 1 lot VALID, falsification → TAMPERED |
+| Carte agent `/.well-known/agent.json`, en-tête `payment-required-v2` (kaspa-x402) | ✅ ; règlement natif x402 non implémenté |
+| Fusion : jambe on-chain alimentée par les features réseau Kaspa (BPS, frais, santé) | ✅ mock ; live non testé |
+| Durcissement chaîne (UTXO exacts, masse KIP-9, frais) | ✅ hors ligne ; `sentiment` passé à 0,2 KAS (masse de stockage KIP-9 : 0,01 et 0,05 non payables, mesuré sur TN10) ; `measure-tx` à lancer une fois financé |
+| Vrai paiement x402 sur testnet-10 | ✅ **fait** : 402 → 0,25 KAS payé → vérifié on-chain (déblocage 6-9 s, indexeur REST) → brief → décision → ancrage. Preuves : `pitch/txids-tn10.txt` |
+
+## À savoir avant de coder (important)
+- **Prix minimum ~0,15 KAS par appel sur Kaspa L1** : la règle KIP-9 (masse de stockage) rejette les petits outputs. Mesuré avec le SDK : 0,01 et 0,05 KAS impossibles. Prix actuels : sentiment 0,2, brief 0,25, orderbook 0,2, volatilité 0,3 KAS. En testnet, le serveur refuse de démarrer sous 0,15. Pitch : « ~1/2 centime par appel ; sous le centime plus tard via les covenants Toccata (au conditionnel) ».
+- **Vérification = 6 à 15 s** (l'indexeur api-tn10 est en retard) : code `payment_pending` + l'agent réessaie le même paiement. Après un ancrage, « en attente d'indexation » pendant ~30 s, puis MATCH.
+- **Les dépenses demandent `ADMIN_TOKEN`** en mode testnet (dans `.env`, jamais commité).
+- **Clés** : chacun crée son propre `.env` (`cp .env.example .env`). Wallet testnet : `faucet-tn10.kaspanet.io` dans un navigateur (protégé par Cloudflare).
 
 ## Lancer en 1 minute
 ```bash
 cd sesame-k
 ./run.sh setup        # venv + dépendances (kaspa 2.1.0, fastapi…)
-./run.sh test         # 148 tests
+./run.sh test         # 286 tests
+./run.sh site         # site local http://127.0.0.1:8402/site/
 ./run.sh killer-demo  # démo complète en mock
 ./run.sh run-server   # tableau de bord sur http://127.0.0.1:8402/
 ```
@@ -38,7 +50,7 @@ Mode réel : `cp .env.example .env`, mets une clé testnet + `GEMINI_API_KEY`, p
 **Ne jamais commiter `.env`.**
 
 ## La « killer demo » (moins de 3 s)
-Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,05 KAS** → paiement sur Kaspa → vérifié → Gemini : **BULLISH 0,99** → signal fusionné **BUY 0,73** → achat papier → décision ancrée → **MATCH**.
+Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,25 KAS** → paiement sur Kaspa → vérifié → Gemini : **BULLISH 0,99** → signal fusionné **BUY 0,73** → achat papier → décision ancrée → **MATCH**.
 
 ## Architecture
 ```
@@ -57,11 +69,12 @@ Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,05 KAS** → p
 - **Code** : repo `build-ai-on-kaspa`, branche `mikael`, dossier `sesame-k/`.
 - **Drive** : `Mon Drive › Hackaton › Kaspa › 2026-11-28-EPITA-SESAME-K`. Visuels du pitch dans `02-Pitch/`, bundle git dans `04-Code-Exports/`.
 - **Pitch** : `sesame-k/PITCH.md`, 6 slides, 3 min, avec un plan B.
-- **Docs techniques** : `sesame-k/research/` (design, notes SDK, phase 2, analyse Kaspa à venir).
+- **Docs techniques** : `sesame-k/research/` (DESIGN, KASPA_DEEP_ANALYSIS, TESTNET_FINDINGS, X402_ALIGNMENT), `sesame-k/docs/` (MCP, ADK, WEB).
+- **Pitch et plan B** : `sesame-k/pitch/` (visuels, `deck.html`, runbook, Q&R jury, txids réels).
 
 ## Répartition proposée / prochaines étapes
-1. **Avant 12 h** : récupérer des KAS testnet (faucet dans un navigateur) et faire un vrai paiement sur le testnet-10.
-2. **Avant 14 h** : brancher MCP + Google ADK dans la démo, et rendre Kaspa indispensable (voir l'analyse approfondie).
+1. ✅ Fait : KAS testnet reçus (1 000), vrais paiements + ancrages sur testnet-10.
+2. **Avant 14 h** : ouvrir le site `/site/` dans un vrai navigateur (lecture WASM live jamais testée visuellement), mettre une clé Gemini pour la conversation ADK, répéter la démo en `KASPA_MODE=testnet`.
 3. **15 h 30** : plus de nouvelles fonctionnalités.
 4. **16 h 15** : vidéo de secours de 60 s (exécution réelle sur le testnet, liens explorateur).
 5. **17 h** : pitch, répété deux fois avant.

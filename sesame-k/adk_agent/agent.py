@@ -38,7 +38,7 @@ verifiable track record.
 Method, every time:
 1. Call get_portfolio and get_price_menu first. Know your remaining hourly budget (budget_left_kas)
    and each signal's price in KAS.
-2. Decide whether a signal is worth its price. Cheap signals (sentiment 0.01, brief 0.05) are usually
+2. Decide whether a signal is worth its price. Cheap signals (sentiment 0.2, brief 0.25) are usually
    worth it; expensive ones (orderbook 0.2, volatility 0.3) only if the budget is comfortable
    (price well under budget_left_kas) and the extra information could change your decision.
    Never buy a signal you cannot afford. Never buy the same signal twice in a row without a reason.

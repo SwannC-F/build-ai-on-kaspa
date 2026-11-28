@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from .chain import valid_txid
 from .config import SOMPI
+from . import x402_compat as xc
 from .market import build_signal
 
 router = APIRouter()
@@ -35,6 +36,10 @@ def client_key(request):
 
 def make_challenge(sk, name, error=None, client=None):
     s = sk.s
+    if error == "payment_pending":      # same X-PAYMENT, same request_id: no new challenge (would burn the rate budget)
+        return JSONResponse({"error": "payment_pending", "retry_after_s": 3,
+                             "hint": "tx not indexed yet; retry the SAME X-PAYMENT header"},
+                            status_code=402, headers={"retry-after": "3"})
     if not sk.limiter.allow("challenge", client or "?", s.rl_challenge_per_min):
         return JSONResponse({"error": "rate_limited"}, status_code=429, headers={"retry-after": "60"})
     rid = "sk_" + secrets.token_hex(8)
@@ -49,6 +54,10 @@ def make_challenge(sk, name, error=None, client=None):
                          "extra": {"request_id": rid, "payload_hex": rid.encode().hex(),
                                    "expires_at": int(time.time()) + s.challenge_ttl, "min_confirmations": s.min_conf}}]}
     hdr = {"payment-required": base64.b64encode(json.dumps(body).encode()).decode()}
+    try:   # same challenge in the upstream kaspa-x402 v2 shape (informational: native settlement not implemented)
+        hdr["payment-required-v2"] = xc.b64_json_encode(xc.render_payment_required(body))
+    except xc.CompatError:
+        pass
     return JSONResponse(body, status_code=402, headers=hdr)
 
 
@@ -62,6 +71,23 @@ def parse_payment(header: str):
     except Exception:
         pass
     return h, None
+
+
+def resolve_payment(x_payment, payment_signature):
+    """(legacy_header | None, error_code | None). X-PAYMENT (ours) wins. PAYMENT-SIGNATURE is accepted in the legacy
+    shape (txid / {"txid"}); a native upstream PaymentPayload is parsed and refused honestly: the server-side
+    broadcast + Schnorr authorization path is NOT implemented (research/X402_ALIGNMENT.md)."""
+    if x_payment:
+        return x_payment, None
+    if not payment_signature:
+        return None, None
+    try:
+        p = xc.parse_payment_header(payment_signature)
+    except xc.CompatError:
+        return None, "payment_invalid"
+    if p.native:
+        return None, "payment_native_unsupported"
+    return p.legacy_header(), None
 
 
 async def fetch_tx(sk, txid, tries=6):
@@ -87,9 +113,10 @@ async def verify_payment(sk, name, header, client=None):
         return False, "payment_replayed", {}
     if not sk.limiter.allow("verify", client or "?", s.rl_verify_per_min):
         return False, "rate_limited", {}
-    tx = await fetch_tx(sk, txid, 1 if s.mode == "mock" else 6)
+    tx = await fetch_tx(sk, txid, 1 if s.mode == "mock" else 30)
     if not tx:
-        return False, "payment_invalid", {}
+        # testnet: a well-formed txid not indexed yet (REST lag 6-15 s) is pending, not invalid: the agent retries the SAME header
+        return False, ("payment_invalid" if s.mode == "mock" else "payment_pending"), {}
     payload = tx["payload"].decode("utf-8", "ignore")
     rid = payload
     if claimed and claimed != payload:
@@ -150,17 +177,24 @@ async def quote(request: Request):
 
 @router.get("/signal/{name}")
 async def signal_named(name: str, request: Request, x_payment: str | None = Header(default=None),
-                       symbol: str | None = None):
+                       symbol: str | None = None, payment_signature: str | None = Header(default=None)):
     if name not in PAID and name != "ticker":
         return JSONResponse({"error": "unknown_signal"}, status_code=404)
+    x_payment, perr = resolve_payment(x_payment, payment_signature)
+    if perr and name in PAID:
+        return make_challenge(request.app.state.sk, name, perr, client_key(request))
     return await serve_signal(request.app.state.sk, name, x_payment, symbol, client_key(request))
 
 
 @router.get("/signal")
 async def signal_default(request: Request, x_payment: str | None = Header(default=None),
-                         symbol: str | None = None, name: str = "orderbook"):
+                         symbol: str | None = None, name: str = "orderbook",
+                         payment_signature: str | None = Header(default=None)):
     if name not in PAID and name != "ticker":
         return JSONResponse({"error": "unknown_signal"}, status_code=404)
+    x_payment, perr = resolve_payment(x_payment, payment_signature)
+    if perr and name in PAID:
+        return make_challenge(request.app.state.sk, name, perr, client_key(request))
     return await serve_signal(request.app.state.sk, name, x_payment, symbol, client_key(request))
 
 
@@ -177,6 +211,7 @@ async def serve_v1(sk, name, x_payment, client=None):
     sk.store.emit("payment", {"txid": info["txid"], "request_id": info["request_id"], "signal": name,
                               "kas": info["sompi"] / SOMPI, "verify_ms": ms, "accepted": info["accepted"],
                               "url": sk.s.explorer_tx(info["txid"]), "mode": sk.s.mode})
+    unlock_ms = int((time.time() - t0) * 1000)      # payment -> access verdict, measured before any LLM explanation
     await sk.collectors.ensure()
     col = sk.collectors
     if name == "sentiment":
@@ -191,14 +226,22 @@ async def serve_v1(sk, name, x_payment, client=None):
                     "status": "confirmed" if info["accepted"] else "mempool"}}
     out["signature"] = hashlib.sha256((info["request_id"] + json.dumps(data, sort_keys=True, default=str)).encode()).hexdigest()
     sk.store.emit("signal", {"name": name, "source": out["source"]})
-    return JSONResponse(out)
+    return JSONResponse(out, headers={"x-sk-unlock-ms": str(unlock_ms)})
 
 
 @router.get("/v1/sentiment")
-async def v1_sentiment(request: Request, x_payment: str | None = Header(default=None)):
+async def v1_sentiment(request: Request, x_payment: str | None = Header(default=None),
+                 payment_signature: str | None = Header(default=None)):
+    x_payment, perr = resolve_payment(x_payment, payment_signature)
+    if perr:
+        return make_challenge(request.app.state.sk, "sentiment", perr, client_key(request))
     return await serve_v1(request.app.state.sk, "sentiment", x_payment, client_key(request))
 
 
 @router.get("/v1/brief")
-async def v1_brief(request: Request, x_payment: str | None = Header(default=None)):
+async def v1_brief(request: Request, x_payment: str | None = Header(default=None),
+                 payment_signature: str | None = Header(default=None)):
+    x_payment, perr = resolve_payment(x_payment, payment_signature)
+    if perr:
+        return make_challenge(request.app.state.sk, "brief", perr, client_key(request))
     return await serve_v1(request.app.state.sk, "brief", x_payment, client_key(request))

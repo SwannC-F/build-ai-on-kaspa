@@ -24,12 +24,36 @@ def onchain_flag(chain: Optional[ChainPulse], whales: Optional[list[WhaleEvent]]
     return _onchain(chain)
 
 
+def net_flag(net: Optional[dict]) -> Optional[float]:
+    """-1..1 from Kaspa network features (fee pressure above the floor = demand; a degraded network pulls it down).
+    None when no usable feature. Same scale as backtest._onchain: (fee_ratio - 1) / 5."""
+    v = (net or {}).get("values") or {}
+    r = v.get("fee_ratio")
+    if not isinstance(r, (int, float)):
+        return None
+    flag = _clamp((float(r) - 1.0) / 5.0)
+    h = v.get("health_score")
+    if isinstance(h, (int, float)) and h < 0.4:
+        flag = _clamp(flag - 0.2)
+    return flag
+
+
+def net_line(net: Optional[dict]) -> str:
+    """French one-liner 'reseau Kaspa: ...' built from kaspa_features explanations (empty when no data)."""
+    ex = (net or {}).get("explanations") or {}
+    parts = [ex.get(k) for k in ("health", "fee", "bps") if ex.get(k)]
+    return ("reseau Kaspa: " + " ".join(parts[:2])) if parts else ""
+
+
 def fuse(candles: list[Candle], sentiment: Optional[SentimentScore], chain: Optional[ChainPulse],
-         whales: Optional[list[WhaleEvent]] = None) -> FusedSignal:
+         whales: Optional[list[WhaleEvent]] = None, net: Optional[dict] = None) -> FusedSignal:
     mom = _momentum([c["c"] for c in candles or []])
     s_conf = float(sentiment.get("confidence", 1.0)) if sentiment else 0.0
     sent = _clamp(float(sentiment["score"]) * s_conf) if sentiment else 0.0
     onc = onchain_flag(chain, whales)
+    nf = net_flag(net)
+    if nf is not None and not whales and not chain:       # no whale/pulse data: the Kaspa network features are the flag
+        onc = nf
     score = W_MOM * mom + W_SENT * sent + W_CHAIN * onc
     action = "BUY" if score > THRESH else "SELL" if score < -THRESH else "HOLD"
     conf = min(1.0, abs(score) / 0.6)
@@ -38,6 +62,8 @@ def fuse(candles: list[Candle], sentiment: Optional[SentimentScore], chain: Opti
     parts = [f"{W_MOM}*momentum({mom:+.2f}, SMA{FAST}/{SLOW})",
              f"{W_SENT}*sentiment({sent:+.2f}=score*confidence)", f"{W_CHAIN}*onchain({onc:+.2f})"]
     expl = (" + ".join(parts) + f" = {score:+.3f}; BUY > {THRESH}, SELL < -{THRESH} -> {action}")
+    if (nl := net_line(net)):
+        expl += " | " + nl
     return {"action": action, "confidence": round(conf, 4),
             "components": {"momentum": round(mom, 4), "sentiment": round(sent, 4), "onchain": round(onc, 4)},
             "explanation": expl}
@@ -58,7 +84,7 @@ class FusedStrategy:
 
     def decide(self, candles, position, signals=None):
         sg = signals or {}
-        sig = fuse(candles, sg.get("sentiment"), sg.get("chain"), sg.get("whales"))
+        sig = fuse(candles, sg.get("sentiment"), sg.get("chain"), sg.get("whales"), sg.get("net"))
         dec = to_decision(sig)
         q = position.get("qty", 0)
         if dec["action"] == "BUY" and q > 0:

@@ -101,7 +101,7 @@ async def open_backend(environ: dict | None = None, url: str | None = None) -> B
         if rmode == "real" and s.mode == "testnet":
             from .app import SK
             s.db_path = ":memory:"                     # local spend bookkeeping only; the server keeps the ledger
-            client = httpx.AsyncClient(base_url=url, timeout=60, headers=headers)
+            client = httpx.AsyncClient(base_url=url, timeout=90, headers=headers)
             sk = SK(s)
             sk.agent = Agent(sk, client)
             _log(f"connected to SESAME-K server {url} (testnet-10)")
@@ -111,7 +111,7 @@ async def open_backend(environ: dict | None = None, url: str | None = None) -> B
     from .app import create_app
     app = create_app(s, agent_client=None)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://sesamek.local",
-                               timeout=60, headers=headers)
+                               timeout=90, headers=headers)
     sk = app.state.sk
     sk.agent = Agent(sk, client)
     _log(f"in-process SESAME-K app ({'testnet-10' if s.mode == 'testnet' else 'mock'})")
@@ -156,7 +156,7 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
     @mcp.tool()
     async def get_price_menu() -> dict[str, Any]:
         """List every paid SESAME-K signal and its price in KAS (testnet-10): /signal/orderbook, /signal/volatility,
-        /v1/sentiment (0.01 KAS) and /v1/brief (0.05 KAS). The ticker is free. Costs nothing."""
+        /v1/sentiment (0.2 KAS) and /v1/brief (0.25 KAS). The ticker is free. Costs nothing."""
         b = await be()
         st, q = await b.call("GET", "/signal/quote")
         if st != 200:
@@ -169,7 +169,7 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
     @mcp.tool()
     async def buy_signal(name: SignalName) -> dict[str, Any]:
         """Buy one paid signal as the agent: GET -> 402 -> pay KAS on testnet-10 (or the mock chain) -> retry with the
-        txid -> signal. `name` is one of orderbook (0.2 KAS), volatility (0.3), sentiment (0.01), brief (0.05); see
+        txid -> signal. `name` is one of orderbook (0.2 KAS), volatility (0.3), sentiment (0.2), brief (0.25); see
         get_price_menu. Spends KAS within the hourly budget cap. Returns the signal, txid, latency and explorer url."""
         b = await be()
         from .server import price_sompi
@@ -187,7 +187,7 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
 
     @mcp.tool()
     async def get_market_brief() -> dict[str, Any]:
-        """Buy /v1/brief (0.05 KAS) and return the whole brief: headlines, sentiment, market, chain pulse, whale events,
+        """Buy /v1/brief (0.25 KAS) and return the whole brief: headlines, sentiment, market, chain pulse, whale events,
         the fused BUY/SELL/HOLD signal and its explanation. Does not trade (use run_trading_step for that)."""
         b = await be()
         if (e := await pay_checks(b, b.s.v1_prices["brief"])):
@@ -264,6 +264,31 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
         return {"ok": True, "network": s["network"], "mode": s["mode"], "address": s["agent_addr"],
                 "balance_kas": s["balance_kas"], "pay_to_address": s["server_addr"],
                 "server": b.url or "in-process"}
+
+    @mcp.tool()
+    async def get_track_record() -> dict[str, Any]:
+        """Verify the agent's track record against Kaspa: for each anchored batch recompute the merkle root from the
+        decision log and compare it with the root in the on-chain anchor tx payload. Status VALID / TAMPERED /
+        MISSING_ON_CHAIN per batch plus a summary (decisions verified, % verified, paper PnL). Free, read-only."""
+        b = await be()
+        st, body = await b.call("GET", "/api/trackrecord")
+        if st != 200:
+            return http_err(st, body)
+        s = body.get("summary", {})
+        return {"ok": True, "mode": body.get("mode", b.mode), "summary": s,
+                "batches": [{k: x.get(k) for k in ("batch_id", "txid", "url", "n_decisions", "status", "reason")}
+                            for x in body.get("batches", [])[:20]],
+                "paper_only": True}
+
+    @mcp.tool()
+    async def get_kaspa_network() -> dict[str, Any]:
+        """Kaspa network features with plain-language explanations: blocks per second, fee pressure, hashrate trend,
+        tx rate and an overall health score. Mock fixture offline; read-only mainnet REST in live mode. Free."""
+        b = await be()
+        st, body = await b.call("GET", "/api/kaspa/features")
+        if st != 200:
+            return http_err(st, body)
+        return {"ok": True, **{k: body.get(k) for k in ("mode", "network", "values", "explanations", "health", "stale")}}
 
     return mcp
 
