@@ -92,11 +92,13 @@ async def demo():
 
 @app.get("/chat", response_class=HTMLResponse)
 async def chat_only():
-    """The agent chat alone, full width (open the site at / in another window)."""
-    html = (HERE / "chat.html").read_text().replace("<!--MODE-->", "testnet-10" if MODE == "testnet" else "mock")
-    html = re.sub(r'<div class="site">[\s\S]*?</div>\s*', "", html, count=1)
-    return html.replace("</style>", ".split { grid-template-columns: 1fr; max-width: 860px; width: 100%; margin: 0 auto; }"
-                                      " .chat { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }</style>")
+    """The agent alone: conversation, live budget and wallet, and the full event log (the site stays at /)."""
+    return (HERE / "agent.html").read_text().replace("<!--MODE-->", "testnet-10" if MODE == "testnet" else "mock")
+
+
+@app.get("/api/wallet")
+async def wallet():
+    return await agent_mod.wallet(MODE)
 
 
 @app.post("/api/tamper")

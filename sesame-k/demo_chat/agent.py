@@ -37,8 +37,9 @@ def reset_budget():
     SPENT["kas"] = 0.0
 
 
-def _step(steps, kind, text, link=None):
-    steps.append({"t": round(time.time(), 2), "kind": kind, "text": text, **({"link": link} if link else {})})
+def _step(steps, kind, text, link=None, **detail):
+    steps.append({"t": round(time.time(), 3), "kind": kind, "text": text, **({"link": link} if link else {}),
+                  **({"detail": detail} if detail else {})})
 
 
 def _strip_html(html: str) -> str:
@@ -65,9 +66,10 @@ class Tools:
             r = await h.get(url)
         if r.status_code == 402:
             acc = r.json()["accepts"][0]
-            _step(self.steps, "402", f"402 Payment Required: {acc['amountKAS']} KAS", None)
+            _step(self.steps, "402", f"402 Payment Required: {acc['amountKAS']} KAS", None,
+                  url=url.replace(self.base, ''), pay_to=acc["payTo"], request_id=acc["extra"]["request_id"])
             return {"status": 402, "price_kas": float(acc["amountKAS"]), "note": "premium: call buy to pay for it"}
-        _step(self.steps, "read", f"Read {url.replace(self.base, '') or '/'}")
+        _step(self.steps, "read", f"Read {url.replace(self.base, '') or '/'}", http=r.status_code, bytes=len(r.content))
         body = r.text
         return {"status": r.status_code, "content": _strip_html(body) if "<html" in body[:200].lower() else body[:4000]}
 
@@ -80,8 +82,13 @@ class Tools:
             cat = {c["url"]: c for c in (await h.get(self.base + "/premium/catalog.json")).json()}
         if r.status_code != 402:
             return {"error": f"not a paid item (HTTP {r.status_code})"}
-        price = float(r.json()["accepts"][0]["amountKAS"])
-        _step(self.steps, "402", f"402 Payment Required: {price:g} KAS for {url.replace(self.base, '')}")
+        acc = r.json()["accepts"][0]
+        price = float(acc["amountKAS"])
+        _step(self.steps, "402", f"402 Payment Required: {price:g} KAS for {url.replace(self.base, '')}",
+              pay_to=acc["payTo"], request_id=acc["extra"]["request_id"], network=acc["network"],
+              expires_at=acc["extra"].get("expires_at"))
+        _step(self.steps, "policy", "Budget check", price_kas=price, max_per_item_kas=MAX_PER_ITEM_KAS,
+              spent_kas=round(SPENT["kas"], 4), budget_kas=BUDGET_KAS)
         if price > MAX_PER_ITEM_KAS or SPENT["kas"] + price > BUDGET_KAS:
             why = (f"price {price:g} KAS is above the {MAX_PER_ITEM_KAS:g} KAS per-item limit" if price > MAX_PER_ITEM_KAS
                    else f"would exceed the {BUDGET_KAS:g} KAS budget ({SPENT['kas']:g} KAS already spent)")
@@ -99,13 +106,16 @@ class Tools:
             return {"bought": False, "reason": f"payment failed: {e}"}
         SPENT["kas"] += price
         link = EXPLORER.format(p["txid"]) if self.mode == "testnet" else None
-        _step(self.steps, "paid", f"Paid · tx {p['txid'][:12]}… · unlocked in {p['unlock_ms'] / 1000:.1f} s", link)
+        _step(self.steps, "paid", f"Paid · tx {p['txid'][:12]}… · unlocked in {p['unlock_ms'] / 1000:.1f} s", link,
+              txid=p["txid"], sign_and_submit_ms=p["pay_ms"], unlock_ms=p["unlock_ms"], retries=p["tries"],
+              request_id=p["request_id"], spent_total_kas=round(SPENT["kas"], 4))
         got = hashlib.sha256(r2.content).hexdigest()
         expected = cat.get(url, {}).get("sha256")
         ok = got == expected
         _step(self.steps, "hash-ok" if ok else "hash-bad",
               "Content matches the hash the site announced" if ok
-              else "Content does NOT match the announced hash: tampered")
+              else "Content does NOT match the announced hash: tampered",
+              expected_sha256=expected, received_sha256=got, bytes=len(r2.content))
         out = {"bought": True, "price_kas": price, "txid": p["txid"], "tx_link": link, "hash_ok": ok,
                "spent_total_kas": round(SPENT["kas"], 4)}
         if ok:
@@ -135,6 +145,7 @@ async def _gemini_agent(msg, tools, key):
                 "tools": [{"functionDeclarations": DECLS}]})
             r.raise_for_status()
             cand = r.json()["candidates"][0]["content"]
+            _step(tools.steps, "llm", "Model → " + (", ".join(p["functionCall"]["name"] for p in cand.get("parts", []) if "functionCall" in p) or "final answer"), model=GEMINI_MODEL)
             contents.append(cand)
             calls = [p["functionCall"] for p in cand.get("parts", []) if "functionCall" in p]
             if not calls:
@@ -171,11 +182,17 @@ async def _openai_agent(msg, tools, cfg):
                 {"role": "user", "content": msg}]
     async with httpx.AsyncClient(timeout=120) as h:
         for _ in range(8):
+            t_llm = time.time()
             r = await h.post(cfg["base"] + "/chat/completions", headers={"Authorization": f"Bearer {cfg['key']}"},
                              json={"model": cfg["model"], "messages": messages, "tools": fns, "max_tokens": 900})
             r.raise_for_status()
-            m = r.json()["choices"][0]["message"]
+            j = r.json()
+            m = j["choices"][0]["message"]
             calls = m.get("tool_calls") or []
+            u = j.get("usage") or {}
+            _step(tools.steps, "llm", f"Model → {', '.join(c['function']['name'] + '(' + c['function'].get('arguments', '') + ')' for c in calls) or 'final answer'}",
+                  model=cfg["model"], latency_ms=int((time.time() - t_llm) * 1000),
+                  prompt_tokens=u.get("prompt_tokens"), completion_tokens=u.get("completion_tokens"))
             messages.append({"role": "assistant", "content": m.get("content") or "", **({"tool_calls": calls} if calls else {})})
             if not calls:
                 return re.sub(r"<think>[\s\S]*?</think>", "", m.get("content") or "").strip()
@@ -205,6 +222,23 @@ async def _scripted_agent(msg, tools):
     bullets = [l.strip() for l in res["content"].splitlines() if re.match(r"^\d\.|^- ", l.strip())][:4]
     return ("Here is what the premium report says:\n" + "\n".join(bullets) +
             f"\n\nPaid {res['price_kas']:g} KAS · {res['tx_link'] or res['txid']} · content verified")
+
+
+async def wallet(mode):
+    """Buyer wallet for the UI: address and live balance (testnet REST), plus the agent budget. Never the key."""
+    out = {"mode": mode, "budget_kas": BUDGET_KAS, "max_per_item_kas": MAX_PER_ITEM_KAS, "spent_kas": round(SPENT["kas"], 4)}
+    path = os.environ.get("DEMO_WALLET_ENV")
+    if mode == "testnet" and path and os.path.isfile(path):
+        addr = dict(re.findall(r"^([A-Z_]+)=(.*)$", open(path).read(), re.M)).get("AGENT_ADDR", "")
+        out["address"] = addr
+        try:
+            async with httpx.AsyncClient(timeout=8) as h:
+                r = await h.get(f"https://api-tn10.kaspa.org/addresses/{addr}/balance")
+            out["balance_kas"] = int(r.json()["balance"]) / 1e8
+        except Exception:
+            out["balance_kas"] = None
+        out["explorer"] = f"https://explorer-tn10.kaspa.org/addresses/{addr}"
+    return out
 
 
 async def run(msg, *, base, mode):

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SESAME-K Agent</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #0b141e; --panel: #101c29; --raise: #172636; --ink: #e6edf5; --muted: #8ea2b6; --line: #213447;
+  --cobalt: #6d8bff; --mint: #45d6a4; --amber: #ffb84d; --red: #ff7a6b; --violet: #b49bff;
+  --display: "Space Grotesk", Arial, sans-serif; --body: "IBM Plex Sans", -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.55 var(--body); display: grid; grid-template-rows: auto 1fr; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font: 700 16px/1 var(--display); margin: 0; }
+.pill { font: 500 11px/1 var(--mono); padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.pill.net { color: var(--amber); border-color: #6b5326; }
+.pill.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); margin-right: 6px; vertical-align: 1px; animation: pulse 2s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.grow { flex: 1; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+
+/* conversation */
+.convo { display: grid; grid-template-rows: 1fr auto; min-height: 0; border-right: 1px solid var(--line); }
+.log { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.msg { max-width: 88%; padding: 11px 14px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+.msg.user { align-self: flex-end; background: var(--cobalt); color: #fff; border-bottom-right-radius: 4px; }
+.msg.bot { align-self: flex-start; background: var(--raise); border-bottom-left-radius: 4px; }
+.msg.bot a { color: var(--mint); }
+.who { font: 500 11px var(--mono); color: var(--muted); margin-bottom: 5px; }
+.trail { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 6px; max-width: 88%; }
+.chip-s { font: 500 11px/1 var(--mono); padding: 5px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); opacity: 0; transition: opacity .25s; }
+.chip-s.on { opacity: 1; }
+.k-402 { color: var(--amber); } .k-pay, .k-paid { color: var(--cobalt); } .k-hash-ok { color: var(--mint); }
+.k-hash-bad, .k-refuse, .k-error { color: var(--red); } .k-llm { color: var(--violet); } .k-policy, .k-read { color: var(--muted); }
+.working { font: 12px var(--mono); color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.working::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--cobalt); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.compose { border-top: 1px solid var(--line); padding: 12px 16px; display: grid; gap: 10px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: 12px var(--body); background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; cursor: pointer; }
+.chip:hover, .chip:focus-visible { border-color: var(--cobalt); outline: none; }
+.chip.warn { color: var(--red); border-color: #5a2f2f; } .chip.warn.on { background: #3a1d1d; }
+.chip:disabled { opacity: .5; cursor: wait; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; font: 14px var(--body); }
+.row input:focus { outline: 2px solid var(--cobalt); border-color: transparent; }
+.row button { background: var(--cobalt); color: #fff; border: 0; border-radius: 10px; padding: 0 18px; font: 600 14px var(--body); cursor: pointer; }
+.row button:disabled { opacity: .5; cursor: wait; }
+
+/* side panel */
+aside { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; background: var(--panel); }
+.card { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.label { font: 500 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+.big { font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums; }
+.big small { font: 500 13px var(--body); color: var(--muted); }
+.bar { height: 8px; border-radius: 999px; background: var(--raise); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--mint), var(--cobalt)); transition: width .5s; }
+.bar.hot i { background: linear-gradient(90deg, var(--amber), var(--red)); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font: 12px var(--mono); color: var(--muted); }
+.kv b { color: var(--ink); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.kv a { color: var(--cobalt); text-align: right; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stat { background: var(--raise); border-radius: 8px; padding: 8px; text-align: center; }
+.stat b { display: block; font: 700 18px var(--display); font-variant-numeric: tabular-nums; }
+.stat span { font: 10px var(--mono); color: var(--muted); }
+.console { min-height: 0; display: grid; grid-template-rows: auto 1fr; }
+.console .label { padding: 12px 16px 8px; }
+.lines { overflow-y: auto; padding: 0 10px 14px; font: 11.5px/1.45 var(--mono); }
+.line { padding: 5px 6px; border-radius: 6px; cursor: pointer; display: grid; grid-template-columns: 62px 46px 1fr; gap: 6px; }
+.line:hover { background: var(--raise); }
+.line .ts { color: #5d7186; } .line .dt { color: #5d7186; text-align: right; }
+.line .tx { word-break: break-word; }
+.line .tag { font-weight: 500; margin-right: 6px; }
+.detail { grid-column: 1 / -1; display: none; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 4px; color: var(--muted); white-space: pre-wrap; word-break: break-all; }
+.line.open .detail { display: block; }
+.detail a { color: var(--cobalt); }
+.sep { color: #5d7186; padding: 8px 6px 2px; border-top: 1px dashed var(--line); margin-top: 6px; }
+@media (max-width: 980px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 50vh; } .convo { border-right: 0; } }
+@media (prefers-reduced-motion: reduce) { .chip-s, .bar i { transition: none; } .pill.live::before, .working::before { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SESAME-K · agent that pays</h1>
+  <span class="pill net">Kaspa <!--MODE--></span>
+  <span class="pill" id="model">model: –</span>
+  <span class="grow"></span>
+  <span class="pill live" id="live">wallet live</span>
+</header>
+<main>
+  <section class="convo">
+    <div class="log" id="log">
+      <div class="msg bot"><div class="who">agent</div>Ask me about BlockDAG research. If the answer is behind a paywall, I pay for it myself in KAS, within my budget, and I check that what I bought is genuine. Every step is logged on the right.</div>
+    </div>
+    <div class="compose">
+      <div class="chips">
+        <button class="chip ask" data-q="What does DAG Weekly's Q4 throughput report say about inclusion times and fees?">① Buy a report</button>
+        <button class="chip ask" data-q="Get me the Institutional Flows Outlook 2027.">② Over budget</button>
+        <button class="chip warn" id="tamper">③ Tamper the site: off</button>
+        <button class="chip" id="reset">Reset budget</button>
+      </div>
+      <form class="row" id="form">
+        <input id="q" autocomplete="off" placeholder="Ask the agent…" aria-label="Message to the agent">
+        <button id="send" type="submit">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <div class="label"><span>Agent budget</span><span id="budgetPct">0%</span></div>
+      <div class="big" id="budgetBig">0 <small>/ 1 KAS spent</small></div>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="kv">
+        <span>remaining</span><b id="remaining">–</b>
+        <span>max per item</span><b id="perItem">–</b>
+        <span>enforced by</span><b>buy tool (code)</b>
+      </div>
+    </div>
+    <div class="card">
+      <div class="label"><span>Buyer wallet · on-chain</span><span id="walletAge">–</span></div>
+      <div class="big" id="balance">– <small>KAS</small></div>
+      <div class="kv">
+        <span>address</span><a id="addr" target="_blank" rel="noopener">–</a>
+        <span>payments</span><b id="sPay">0</b>
+        <span>avg unlock</span><b id="sUnlock">–</b>
+        <span>refused</span><b id="sRef">0</b>
+        <span>tampering caught</span><b id="sTamp">0</b>
+      </div>
+    </div>
+    <div class="console">
+      <div class="label"><span>Event log · click a line for details</span><span id="nLines">0</span></div>
+      <div class="lines" id="lines"></div>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const log = $("log"), lines = $("lines");
+let tampered = false, stats = {pay: 0, unlocks: [], ref: 0, tamp: 0}, lastT = null, walletTs = 0;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const linkify = s => esc(s).replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>").replace(/^-{3,}$/gm, "").replace(/`([^`]+)`/g, "$1").replace(/\n{3,}/g, "\n\n").replace(/(https:\/\/explorer-tn10\.kaspa\.org\/txs\/[0-9a-f]{64})/g, '<a href="$1" target="_blank" rel="noopener">explorer ↗</a>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const TAG = {"402": "402", pay: "PAY", paid: "PAID", "hash-ok": "HASH ✓", "hash-bad": "HASH ✗", refuse: "REFUSED", error: "ERROR", llm: "MODEL", policy: "POLICY", read: "READ"};
+const hhmmss = t => new Date(t * 1000).toTimeString().slice(0, 8);
+function add(cls, html) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+function logLine(s) {
+  const dt = lastT ? Math.round((s.t - lastT) * 1000) : 0; lastT = s.t;
+  const el = document.createElement("div"); el.className = "line";
+  let det = "";
+  if (s.detail || s.link) {
+    det = Object.entries(s.detail || {}).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => {
+      const val = /^[0-9a-f]{64}$/.test(String(v)) && k === "txid" ? '<a href="https://explorer-tn10.kaspa.org/txs/' + v + '" target="_blank" rel="noopener">' + v + "</a>" : esc(v);
+      return k + ": " + val; }).join("\n") + (s.link ? '\n<a href="' + s.link + '" target="_blank" rel="noopener">open in explorer ↗</a>' : "");
+  }
+  el.innerHTML = '<span class="ts">' + hhmmss(s.t) + '</span><span class="dt">+' + (dt >= 1000 ? (dt / 1000).toFixed(1) + "s" : dt + "ms") + '</span><span class="tx"><span class="tag k-' + s.kind + '">' + (TAG[s.kind] || s.kind) + "</span>" + esc(s.text) + "</span>" + (det ? '<div class="detail">' + det + "</div>" : "");
+  if (det) el.addEventListener("click", e => { if (e.target.tagName !== "A") el.classList.toggle("open"); });
+  lines.appendChild(el); lines.scrollTop = lines.scrollHeight; $("nLines").textContent = lines.querySelectorAll(".line").length;
+  if (s.kind === "paid") { stats.pay++; if (s.detail && s.detail.unlock_ms != null) stats.unlocks.push(s.detail.unlock_ms); }
+  if (s.kind === "refuse") stats.ref++;
+  if (s.kind === "hash-bad") stats.tamp++;
+  $("sPay").textContent = stats.pay; $("sRef").textContent = stats.ref; $("sTamp").textContent = stats.tamp;
+  if (stats.unlocks.length) $("sUnlock").textContent = (stats.unlocks.reduce((a, b) => a + b, 0) / stats.unlocks.length / 1000).toFixed(1) + " s";
+}
+function sep(text) { const d = document.createElement("div"); d.className = "sep"; d.textContent = text; lines.appendChild(d); }
+function budget(spent, total, per) {
+  const pct = Math.min(100, Math.round(spent / total * 100));
+  $("budgetBig").innerHTML = spent.toFixed(2) + " <small>/ " + total + " KAS spent</small>";
+  $("budgetPct").textContent = pct + "%"; $("bar").firstElementChild.style.width = pct + "%";
+  $("bar").classList.toggle("hot", pct >= 80);
+  $("remaining").textContent = Math.max(0, total - spent).toFixed(2) + " KAS"; if (per != null) $("perItem").textContent = per + " KAS";
+}
+async function refreshWallet() {
+  try {
+    const w = await (await fetch("/api/wallet")).json();
+    budget(w.spent_kas, w.budget_kas, w.max_per_item_kas);
+    if (w.address) { const a = $("addr"); a.textContent = w.address.slice(0, 14) + "…" + w.address.slice(-6); a.href = w.explorer; }
+    else $("addr").textContent = "mock wallet";
+    $("balance").innerHTML = (w.balance_kas != null ? w.balance_kas.toLocaleString("en", {maximumFractionDigits: 4}) : "–") + " <small>KAS</small>";
+    walletTs = Date.now();
+  } catch (e) {}
+}
+setInterval(() => { if (walletTs) $("walletAge").textContent = "updated " + Math.round((Date.now() - walletTs) / 1000) + "s ago"; }, 1000);
+setInterval(refreshWallet, 8000); refreshWallet();
+
+async function ask(text) {
+  add("msg user", esc(text));
+  document.querySelectorAll("button").forEach(b => b.disabled = true);
+  sep("— " + hhmmss(Date.now() / 1000) + " · " + text.slice(0, 60));
+  const wait = add("working", "agent is reading, paying and checking…");
+  const t0 = Date.now(); const tick = setInterval(() => { wait.textContent = "agent is working… " + Math.round((Date.now() - t0) / 1000) + " s"; }, 500);
+  try {
+    const r = await fetch("/api/chat", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({message: text})});
+    const j = await r.json();
+    clearInterval(tick); wait.remove();
+    if (j.error) { add("msg bot", esc(j.error)); return; }
+    $("model").textContent = "model: " + j.agent;
+    const trail = add("trail", "");
+    for (const s of j.steps) {
+      if (s.kind !== "llm" && s.kind !== "policy") {
+        const c = document.createElement("span"); c.className = "chip-s k-" + s.kind; c.textContent = TAG[s.kind] || s.kind;
+        trail.appendChild(c); requestAnimationFrame(() => c.classList.add("on"));
+      }
+      logLine(s);
+      await new Promise(res => setTimeout(res, 160));
+    }
+    add("msg bot", '<div class="who">' + esc(j.agent) + " · " + j.seconds + " s</div>" + linkify(j.answer));
+    budget(j.spent_kas, j.budget_kas);
+    refreshWallet(); setTimeout(refreshWallet, 4000);
+  } catch (e) { clearInterval(tick); wait.remove(); add("msg bot", "Request failed: " + esc(String(e))); }
+  finally { document.querySelectorAll("button").forEach(b => b.disabled = false); }
+}
+$("form").addEventListener("submit", e => { e.preventDefault(); const t = $("q").value.trim(); if (t) { $("q").value = ""; ask(t); } });
+document.querySelectorAll(".chip.ask").forEach(b => b.addEventListener("click", () => ask(b.dataset.q)));
+$("tamper").addEventListener("click", async () => {
+  tampered = !tampered;
+  await fetch("/api/tamper", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({on: tampered})});
+  $("tamper").textContent = "③ Tamper the site: " + (tampered ? "ON" : "off"); $("tamper").classList.toggle("on", tampered);
+  sep("— site now serves " + (tampered ? "a MODIFIED Q4 report" : "the genuine reports"));
+});
+$("reset").addEventListener("click", async () => {
+  await fetch("/api/reset", {method: "POST"}); tampered = false;
+  $("tamper").textContent = "③ Tamper the site: off"; $("tamper").classList.remove("on");
+  sep("— budget reset"); refreshWallet();
+});
+</script>
+</body>
+</html>
