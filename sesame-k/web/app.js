@@ -28,8 +28,9 @@ async function api(path, opts = {}) {
     return {ok: r.ok, status: r.status, data, ms: Math.round(performance.now() - t0)};
   } catch (e) { return {ok: false, status: 0, data: null, err: String(e), ms: Math.round(performance.now() - t0)}; }
 }
-function showTokHint(on) { document.querySelectorAll(".tokHint").forEach(e => { e.style.display = on ? "" : "none"; }); }
-const needTok = r => { const bad = r.status === 401 || r.status === 403; showTokHint(bad); return bad ? "Jeton admin manquant ou refusé : collez-le dans le champ « jeton admin » en haut de page." : null; };
+let TOKREQ = true;     // from /api/mode: false when mock + MOCK_LOOPBACK_OPEN=1 (no token needed): the notice is then never shown
+function showTokHint(on) { on = !!on && TOKREQ; document.querySelectorAll(".tokHint").forEach(e => { e.style.display = on ? "" : "none"; }); }
+const needTok = r => { const bad = (r.status === 401 || r.status === 403) && TOKREQ; showTokHint(bad); return bad ? "Jeton admin manquant ou refusé : collez-le dans le champ « jeton admin » en haut de page." : null; };
 document.querySelectorAll(".tokFocus").forEach(b => b.addEventListener("click", () => $("adminTok").focus()));
 
 // ---------- tabs ----------
@@ -50,7 +51,7 @@ document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click"
 let MODE = "mock";
 async function loadMode() {
   const r = await api("/api/mode");
-  if (r.ok) MODE = r.data.mode;
+  if (r.ok) { MODE = r.data.mode; TOKREQ = r.data.admin_token_required !== false; showTokHint(TOKREQ && !getTok()); }
   const b = $("modeBadge"); b.textContent = MODE === "real" ? "RÉEL (testnet-10)" : "MOCK"; b.className = "badge " + (MODE === "real" ? "real" : "mock");
   document.querySelectorAll(".mockOnly").forEach(e => { e.style.display = MODE === "real" ? "none" : ""; });
 }
@@ -140,9 +141,10 @@ async function netLoop() {
 async function loadWallet() {
   const r = await api("/api/wallet"); const w = r.ok ? r.data : null;
   if (!w) { $("wUtxos").textContent = "Endpoint /api/wallet indisponible."; return; }
-  const tag = w.mock ? " (adresse fictive, mock)" : "";
-  $("wAgent").textContent = (w.agent_addr || "-") + tag; $("wServer").textContent = (w.server_addr || "-") + tag;
-  const real = a => a && a.startsWith("kaspatest:") && !a.includes("demo") && MODE === "real";
+  // "fictive" only for the built-in placeholder (kaspatest:qmock...): a real SERVER_ADDR/agent address is never labelled fictive
+  const fict = a => typeof a === "string" && a.startsWith("kaspatest:qmock"), tagOf = a => fict(a) ? " (adresse fictive, mock)" : "";
+  $("wAgent").textContent = (w.agent_addr || "-") + tagOf(w.agent_addr); $("wServer").textContent = (w.server_addr || "-") + tagOf(w.server_addr);
+  const real = a => a && a.startsWith("kaspatest:") && !a.includes("demo") && !fict(a) && MODE === "real";
   $("wAgentLink").textContent = real(w.agent_addr) ? "explorateur" : ""; $("wAgentLink").href = real(w.agent_addr) ? `${EXPLORER}/addresses/${w.agent_addr}` : "#";
   $("wServerLink").textContent = real(w.server_addr) ? "explorateur" : ""; $("wServerLink").href = real(w.server_addr) ? `${EXPLORER}/addresses/${w.server_addr}` : "#";
   let bal = w.balance_kas, balS = w.server_balance_kas ?? null, utxos = w.utxos || [], src = w.mock ? "MOCK (serveur)" : "serveur";
@@ -169,8 +171,9 @@ async function loadMenu() {
   $("menu").innerHTML = `<p class="small mut">Réseau ${esc(MENU.network)} · payTo <code>${esc(short(MENU.payTo))}</code></p>` + MENU.items.map(it => `
     <div class="menu-item"><div><b>${esc(it.name)}</b> <span class="mut small">${esc(it.path)}</span><br><span class="small mut">${esc(it.description || "")}</span></div>
     <b>${it.kas ? fmt(it.kas, 2) + " KAS" : "gratuit"}</b>
-    <button data-buy="${esc(it.name)}">${it.kas ? "Acheter" : "Lire"}</button></div>`).join("");
-  document.querySelectorAll("[data-buy]").forEach(b => b.addEventListener("click", () => buy(b.dataset.buy)));
+    <button id="buy-${esc(it.name)}" data-buy="${esc(it.name)}">${it.kas ? "Acheter" : "Lire"}</button></div>`).join("");
+  // each button is bound to ITS OWN item (closure over the item, looked up by its own id), never to a shared/positional value
+  MENU.items.forEach(it => { const btn = document.getElementById("buy-" + it.name); if (btn) btn.addEventListener("click", () => buy(it.name)); });
 }
 const STEPS = ["1. Requête sans paiement : 402", "2. Paiement Kaspa (tx avec request_id en payload)", "3. Vérification par le serveur", "4. Signal reçu"];
 function flowInit(name) {
@@ -194,6 +197,7 @@ async function buy(name) {
     const wall = Math.round(performance.now() - t1);
     if (!r2.ok) { fstate(0, "fail", wall, esc(needTok(r2) || (r2.data && (r2.data.error || r2.data.detail)) || "échec (" + r2.status + ")")); return; }
     const d = r2.data, ch = d.challenge || {};
+    if (d.name && d.name !== name) { fstate(0, "fail", wall, esc(`incohérence : demandé ${name}, acheté ${d.name}`)); return; }
     fstate(0, "done", ch.challenge_ms, `HTTP 402 : prix ${fmt(ch.price_kas ?? d.kas, 4)} KAS, payTo <code>${esc(short(ch.payTo))}</code>, request_id <code>${esc(ch.request_id || d.request_id || "-")}</code>`);
     await sleep(350); fstate(1, "active", undefined, "signature et envoi par l'agent (la clé reste côté serveur)..."); await sleep(350);
     fstate(1, "done", d.pay_ms, "txid " + txLink(d.txid, d.url)); await sleep(250);

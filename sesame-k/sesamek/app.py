@@ -83,6 +83,10 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
             await client.aclose()
         await sk.chain.close()
 
+    def is_mock_addr(a):
+        """Only the built-in placeholders (kaspatest:qmock...) are fictive: a real SERVER_ADDR in mock mode is real."""
+        return str(a or "").startswith("kaspatest:qmock")
+
     app = FastAPI(title="SESAME-K", lifespan=lifespan)
     app.state.sk = sk
     if agent_client is not None:           # tests using TestClient without lifespan
@@ -110,8 +114,11 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
         return {"ok": True}
 
     @app.get("/api/mode")
-    async def mode():
-        return {"mode": "real" if s.mode == "testnet" else "mock", "network": "kaspa-testnet-10"}
+    async def mode(request: Request):
+        # admin_token_required: would a spending call WITHOUT a token be refused for this client? (False in mock with
+        # MOCK_LOOPBACK_OPEN=1 on loopback, or mock without ADMIN_TOKEN: the site then hides the "jeton admin requis" notice)
+        return {"mode": "real" if s.mode == "testnet" else "mock", "network": "kaspa-testnet-10",
+                "admin_token_required": admin_denied(request) is not None}
 
     @app.get("/api/state")
     async def state():
@@ -171,7 +178,10 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
             n = max(1, min(int((body or {}).get("n", 5)), 10))
         except (TypeError, ValueError):
             return JSONResponse({"error": "invalid_n", "hint": "'n' must be an integer 1..10"}, status_code=400)
-        return await sk.agent.burst(n)
+        name = (body or {}).get("name", "orderbook")
+        if name not in srv.PAID_ALL:
+            return JSONResponse({"error": "unknown_or_free_signal", "paid": list(srv.PAID_ALL)}, status_code=400)
+        return await sk.agent.burst(n, name)
 
     @app.post("/api/anchor")
     async def anchor(request: Request):
@@ -257,6 +267,7 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
         utxos = await sk.chain.utxo_list(50)
         return {"mock": s.mode != "testnet", "network": "kaspa-testnet-10", "agent_addr": s.agent_addr,
                 "server_addr": s.server_addr, "balance_kas": bal / SOMPI, "server_balance_kas": None,
+                "agent_addr_fictive": is_mock_addr(s.agent_addr), "server_addr_fictive": is_mock_addr(s.server_addr),
                 "utxo_count": len(utxos), "utxos": utxos, "faucet_url": FAUCET_URL, "faucet_url_status": "to-confirm"}
 
     @app.get("/api/trackrecord")

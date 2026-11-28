@@ -22,16 +22,17 @@
 | Backtest honnête (frais + slippage, vs buy-and-hold, non optimisé) | ✅ |
 | Tableau de bord en français : paiements, latence, rafale x5, actus, alertes, backtest | ✅ |
 | Mode mock (la démo ne peut pas planter sur scène) | ✅ |
-| Tests | ✅ 286 tests verts |
+| Tests | ✅ 295 tests verts |
 | Serveur MCP (10 outils) + agent Google ADK | ✅ câblage testé ; conversation ADK non exécutée (clé Gemini) |
 | Site web local `/site/` (réseau Kaspa, portefeuille, marché x402, agent, track record) + `./run.sh site` | ✅ servi et testé par curl ; lecture WASM dans un vrai navigateur non testée |
 | Vérifieur de track record (VALID / TAMPERED / PENDING / MISSING_ON_CHAIN) + démo de falsification | ✅ **sur testnet réel** : 1 lot VALID, falsification → TAMPERED |
 | Carte agent `/.well-known/agent.json`, en-tête `payment-required-v2` (kaspa-x402) | ✅ ; règlement natif x402 non implémenté |
 | Fusion : jambe on-chain alimentée par les features réseau Kaspa (BPS, frais, santé) | ✅ mock ; live non testé |
 | Durcissement chaîne (UTXO exacts, masse KIP-9, frais) | ✅ hors ligne ; `sentiment` passé à 0,2 KAS (masse de stockage KIP-9 : 0,01 et 0,05 non payables, mesuré sur TN10) ; `measure-tx` à lancer une fois financé |
-| Vrai paiement x402 sur testnet-10 | ✅ **fait** : 402 → 0,25 KAS payé → vérifié on-chain (déblocage 6-9 s, indexeur REST) → brief → décision → ancrage. Preuves : `pitch/txids-tn10.txt` |
+| Vrai paiement x402 sur testnet-10 | ✅ **fait, puis rejoué en une commande** (`./run.sh stage`, ~65 s) : 402 → 0,25 KAS payé → vérifié on-chain (déblocage 6-9 s, indexeur REST) → brief → décision → rafale de 3 appels → ancrage → track record VALID → falsification TAMPERED. Preuves : `pitch/txids-tn10.txt`, `pitch/stage-run-1212.log` |
 
 ## À savoir avant de coder (important)
+- **Trouvaille KIP-9 (une force pour le pitch)** : nous avons mesuré sur testnet-10 que 0,01 KAS par appel est impossible sur L1 ; d'où ~0,2 KAS (environ un demi-centime) ; sous le centime plus tard via les covenants Toccata (au conditionnel). Frais réels ~0,002 KAS par paiement.
 - **Prix minimum ~0,15 KAS par appel sur Kaspa L1** : la règle KIP-9 (masse de stockage) rejette les petits outputs. Mesuré avec le SDK : 0,01 et 0,05 KAS impossibles. Prix actuels : sentiment 0,2, brief 0,25, orderbook 0,2, volatilité 0,3 KAS. En testnet, le serveur refuse de démarrer sous 0,15. Pitch : « ~1/2 centime par appel ; sous le centime plus tard via les covenants Toccata (au conditionnel) ».
 - **Vérification = 6 à 15 s** (l'indexeur api-tn10 est en retard) : code `payment_pending` + l'agent réessaie le même paiement. Après un ancrage, « en attente d'indexation » pendant ~30 s, puis MATCH.
 - **Les dépenses demandent `ADMIN_TOKEN`** en mode testnet (dans `.env`, jamais commité).
@@ -41,13 +42,18 @@
 ```bash
 cd sesame-k
 ./run.sh setup        # venv + dépendances (kaspa 2.1.0, fastapi…)
-./run.sh test         # 286 tests
+./run.sh test         # 295 tests
 ./run.sh site         # site local http://127.0.0.1:8402/site/
+./run.sh stage        # LA démo de scène : testnet-10 réel (~65 s, ~1 KAS), repli auto sur stage-replay
+./run.sh stage-replay # plan B : preuves réelles enregistrées + même déroulé en mock (REPLAY / MOCK)
 ./run.sh killer-demo  # démo complète en mock
 ./run.sh run-server   # tableau de bord sur http://127.0.0.1:8402/
 ```
 Mode réel : `cp .env.example .env`, mets une clé testnet + `GEMINI_API_KEY`, puis `KASPA_MODE=testnet ./run.sh run-server`.
 **Ne jamais commiter `.env`.**
+
+## La démo de scène : `./run.sh stage` (plan B : `./run.sh stage-replay`)
+402 brut → vrai paiement du brief 0,25 KAS → vérifié → décision expliquée → rafale de 3 appels (0,2 KAS) → ancrage → attente d'indexation → track record VALID → falsification TAMPERED, avec tous les liens `https://explorer-tn10.kaspa.org/txs/<txid>`. Le run réel de référence est dans `pitch/stage-run-1212.log`.
 
 ## La « killer demo » (moins de 3 s)
 Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,25 KAS** → paiement sur Kaspa → vérifié → Gemini : **BULLISH 0,99** → signal fusionné **BUY 0,73** → achat papier → décision ancrée → **MATCH**.
@@ -68,7 +74,7 @@ Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,25 KAS** → p
 ## Où sont les choses
 - **Code** : repo `build-ai-on-kaspa`, branche `mikael`, dossier `sesame-k/`.
 - **Drive** : `Mon Drive › Hackaton › Kaspa › 2026-11-28-EPITA-SESAME-K`. Visuels du pitch dans `02-Pitch/`, bundle git dans `04-Code-Exports/`.
-- **Pitch** : `sesame-k/PITCH.md`, 6 slides, 3 min, avec un plan B.
+- **Pitch** : `sesame-k/PITCH.md`, 6 slides, 3 min, démo `./run.sh stage`, plan B `./run.sh stage-replay`.
 - **Docs techniques** : `sesame-k/research/` (DESIGN, KASPA_DEEP_ANALYSIS, TESTNET_FINDINGS, X402_ALIGNMENT), `sesame-k/docs/` (MCP, ADK, WEB).
 - **Pitch et plan B** : `sesame-k/pitch/` (visuels, `deck.html`, runbook, Q&R jury, txids réels).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | site | trackrecord | measure-tx | mcp | mcp-http | adk-demo | adk-web | test | stop | clean
+# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | measure-tx | mcp | mcp-http | adk-demo | adk-web | test | stop | clean
 set -euo pipefail
 cd "$(dirname "$0")"
 export TMPDIR="$PWD/.tmp"; mkdir -p "$TMPDIR"
@@ -62,6 +62,11 @@ print('explain  :',d['llm']['explanation'][:200])"
     D=$(curl -s "http://127.0.0.1:$PORT/api/decisions" | $PY -c "import sys,json;d=json.load(sys.stdin);print(d[0]['id'] if d else '')")
     [ -n "$D" ] && curl -s "http://127.0.0.1:$PORT/api/verify/$D" | cut -c1-240; echo
     echo "dashboard: http://127.0.0.1:$PORT/ (stopping now)";;
+  stage)        # ONE-COMMAND STAGE DEMO on Kaspa testnet-10 (real payments, <5 KAS spent); falls back to stage-replay if testnet is unreachable
+    rc=0; $PY scripts/stage_demo.py live || rc=$?
+    if [ "$rc" -ne 0 ]; then echo; echo "!! stage live indisponible (code $rc) : repli automatique sur ./run.sh stage-replay"; ./run.sh stop >/dev/null 2>&1 || true; exec ./run.sh stage-replay; fi;;
+  stage-replay) # plan B: recorded real proofs (pitch/txids-tn10.txt) + the same flow on the mock chain, clearly labelled REPLAY / MOCK
+    exec $PY scripts/stage_demo.py replay;;
   site)         # local website: server in the foreground, Ctrl-C stops it (KASPA_MODE=mock by default via .env)
     export MOCK_LOOPBACK_OPEN="${MOCK_LOOPBACK_OPEN:-1}"   # mock + loopback: no admin token to paste (ignored in testnet mode)
     export LLM="${LLM:-rules}"        # local Ollama is too slow here; override with LLM=auto|ollama|gemini
