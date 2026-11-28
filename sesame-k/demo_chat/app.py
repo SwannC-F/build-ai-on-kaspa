@@ -101,6 +101,17 @@ async def wallet():
     return await agent_mod.wallet(MODE)
 
 
+@app.post("/api/budget")
+async def set_budget(request: Request):
+    """{"budget_kas": 2, "max_per_item_kas": 0.5}: the agent's limits, clamped to 0.15 KAS (KIP-9) .. 50 KAS."""
+    j = await request.json()
+    try:
+        limits = agent_mod.set_limits(j.get("budget_kas"), j.get("max_per_item_kas"))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "numbers expected"}, status_code=400)
+    return {"budget_kas": limits["budget"], "max_per_item_kas": limits["per_item"]}
+
+
 @app.post("/api/tamper")
 async def tamper(request: Request):
     STATE["tamper"] = bool((await request.json()).get("on"))

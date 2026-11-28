@@ -13,24 +13,40 @@ import httpx
 from kaspa402 import Kaspa402Client
 from kaspa402.client import PaymentError
 
-MAX_PER_ITEM_KAS = float(os.environ.get("DEMO_MAX_PER_ITEM_KAS", 0.5))
-BUDGET_KAS = float(os.environ.get("DEMO_BUDGET_KAS", 1.0))
+LIMITS = {"per_item": float(os.environ.get("DEMO_MAX_PER_ITEM_KAS", 0.5)),   # changeable from the UI (/api/budget)
+          "budget": float(os.environ.get("DEMO_BUDGET_KAS", 1.0))}
+MIN_PRICE_KAS = 0.15     # below this, testnet rejects the payment (KIP-9 storage mass)
+MAX_BUDGET_KAS = 50.0    # demo safety cap
+
+
+def set_limits(budget=None, per_item=None):
+    if budget is not None:
+        LIMITS["budget"] = round(min(max(float(budget), MIN_PRICE_KAS), MAX_BUDGET_KAS), 4)
+    if per_item is not None:
+        LIMITS["per_item"] = round(min(max(float(per_item), MIN_PRICE_KAS), LIMITS["budget"]), 4)
+    LIMITS["per_item"] = min(LIMITS["per_item"], LIMITS["budget"])
+    return dict(LIMITS)
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 EXPLORER = "https://explorer-tn10.kaspa.org/txs/{}"
 SPENT = {"kas": 0.0}
 
-SYSTEM_PROMPT = f"""You are a research assistant that can pay for content by itself, in KAS on Kaspa testnet-10.
+SYSTEM_PROMPT = """You are a research assistant that can pay for content by itself, in KAS on Kaspa testnet-10.
 
 How you work:
 - Start by reading the page the user is talking about with read_page. The research site is at {{base}}/.
 - Premium content answers HTTP 402 Payment Required with a price. To get it, call buy with its URL.
-- Spending rules, enforced by the buy tool: at most {MAX_PER_ITEM_KAS:g} KAS per item, {BUDGET_KAS:g} KAS in total.
+- Spending rules, enforced by the buy tool: at most {per_item} KAS per item, {budget} KAS in total.
   Always call buy when the user wants premium content, even if it looks expensive: the tool decides and refuses
   what is over budget. If it refuses, do not try to get around it: tell the user the price and the reason.
 - Every purchase returns hash_ok. If hash_ok is false, the content is not what the site announced:
   do not use it, say so plainly, and give the transaction link so the user can dispute it.
 - When you used paid content, end your answer with the price, the transaction link, and "content verified" or not.
 - Answer in the user's language, briefly. Never invent figures that are not in what you read."""
+
+
+def _prompt(base):
+    return (SYSTEM_PROMPT.replace("{base}", base).replace("{per_item}", f"{LIMITS['per_item']:g}")
+            .replace("{budget}", f"{LIMITS['budget']:g}"))
 
 
 def reset_budget():
@@ -87,15 +103,16 @@ class Tools:
         _step(self.steps, "402", f"402 Payment Required: {price:g} KAS for {url.replace(self.base, '')}",
               pay_to=acc["payTo"], request_id=acc["extra"]["request_id"], network=acc["network"],
               expires_at=acc["extra"].get("expires_at"))
-        _step(self.steps, "policy", "Budget check", price_kas=price, max_per_item_kas=MAX_PER_ITEM_KAS,
-              spent_kas=round(SPENT["kas"], 4), budget_kas=BUDGET_KAS)
-        if price > MAX_PER_ITEM_KAS or SPENT["kas"] + price > BUDGET_KAS:
-            why = (f"price {price:g} KAS is above the {MAX_PER_ITEM_KAS:g} KAS per-item limit" if price > MAX_PER_ITEM_KAS
-                   else f"would exceed the {BUDGET_KAS:g} KAS budget ({SPENT['kas']:g} KAS already spent)")
+        per_item, budget = LIMITS["per_item"], LIMITS["budget"]
+        _step(self.steps, "policy", "Budget check", price_kas=price, max_per_item_kas=per_item,
+              spent_kas=round(SPENT["kas"], 4), budget_kas=budget)
+        if price > per_item or SPENT["kas"] + price > budget + 1e-9:
+            why = (f"price {price:g} KAS is above the {per_item:g} KAS per-item limit" if price > per_item
+                   else f"would exceed the {budget:g} KAS budget ({SPENT['kas']:g} KAS already spent)")
             _step(self.steps, "refuse", f"Refused to pay: {why}")
             return {"bought": False, "reason": why, "price_kas": price}
-        client = (Kaspa402Client.from_env(env_path=os.environ["DEMO_WALLET_ENV"], max_price_kas=MAX_PER_ITEM_KAS)
-                  if self.mode == "testnet" else Kaspa402Client.mock(self.base, max_price_kas=MAX_PER_ITEM_KAS))
+        client = (Kaspa402Client.from_env(env_path=os.environ["DEMO_WALLET_ENV"], max_price_kas=per_item)
+                  if self.mode == "testnet" else Kaspa402Client.mock(self.base, max_price_kas=per_item))
         _step(self.steps, "pay", f"Paying {price:g} KAS on Kaspa {'testnet-10' if self.mode == 'testnet' else '(mock)'}…")
         try:
             async with client as c:
@@ -137,7 +154,7 @@ DECLS = [
 async def _gemini_agent(msg, tools, key):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     contents = [{"role": "user", "parts": [{"text": msg}]}]
-    sys_prompt = SYSTEM_PROMPT.replace("{base}", tools.base)
+    sys_prompt = _prompt(tools.base)
     async with httpx.AsyncClient(timeout=60) as h:
         for _ in range(8):
             r = await h.post(url, headers={"x-goog-api-key": key}, json={
@@ -178,7 +195,7 @@ async def _openai_agent(msg, tools, cfg):
     fns = [{"type": "function", "function": {"name": d["name"], "description": d["description"],
                                               "parameters": {"type": "object", "properties": {"url": {"type": "string"}},
                                                              "required": ["url"]}}} for d in DECLS]
-    messages = [{"role": "system", "content": SYSTEM_PROMPT.replace("{base}", tools.base)},
+    messages = [{"role": "system", "content": _prompt(tools.base)},
                 {"role": "user", "content": msg}]
     async with httpx.AsyncClient(timeout=120) as h:
         for _ in range(8):
@@ -226,7 +243,7 @@ async def _scripted_agent(msg, tools):
 
 async def wallet(mode):
     """Buyer wallet for the UI: address and live balance (testnet REST), plus the agent budget. Never the key."""
-    out = {"mode": mode, "budget_kas": BUDGET_KAS, "max_per_item_kas": MAX_PER_ITEM_KAS, "spent_kas": round(SPENT["kas"], 4)}
+    out = {"mode": mode, "budget_kas": LIMITS["budget"], "max_per_item_kas": LIMITS["per_item"], "spent_kas": round(SPENT["kas"], 4)}
     path = os.environ.get("DEMO_WALLET_ENV")
     if mode == "testnet" and path and os.path.isfile(path):
         addr = dict(re.findall(r"^([A-Z_]+)=(.*)$", open(path).read(), re.M)).get("AGENT_ADDR", "")
@@ -257,4 +274,4 @@ async def run(msg, *, base, mode):
     except httpx.HTTPError as e:
         answer, who = f"The model call failed ({type(e).__name__}). Check the LLM key.", "error"
     return {"answer": answer, "steps": steps, "agent": who, "spent_kas": round(SPENT["kas"], 4),
-            "budget_kas": BUDGET_KAS, "seconds": round(time.time() - t0, 1)}
+            "budget_kas": LIMITS["budget"], "max_per_item_kas": LIMITS["per_item"], "seconds": round(time.time() - t0, 1)}

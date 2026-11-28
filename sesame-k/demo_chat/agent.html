@@ -64,6 +64,12 @@ aside { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; backgro
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font: 12px var(--mono); color: var(--muted); }
 .kv b { color: var(--ink); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .kv a { color: var(--cobalt); text-align: right; }
+.limits { display: grid; grid-template-columns: auto 1fr auto 1fr auto; gap: 6px 8px; align-items: center; font: 11px var(--mono); color: var(--muted); }
+.limits input { width: 100%; min-width: 0; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: 12px var(--mono); }
+.limits input:focus { outline: 2px solid var(--cobalt); border-color: transparent; }
+.limits button, .pre { background: var(--raise); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: 500 11px var(--mono); cursor: pointer; }
+.limits button:hover, .pre:hover { border-color: var(--cobalt); }
+.presets { display: flex; gap: 6px; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .stat { background: var(--raise); border-radius: 8px; padding: 8px; text-align: center; }
 .stat b { display: block; font: 700 18px var(--display); font-variant-numeric: tabular-nums; }
@@ -120,6 +126,16 @@ aside { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; backgro
         <span>remaining</span><b id="remaining">–</b>
         <span>max per item</span><b id="perItem">–</b>
         <span>enforced by</span><b>buy tool (code)</b>
+      </div>
+      <form class="limits" id="limits">
+        <label for="limBudget">Budget</label><input id="limBudget" type="number" min="0.15" max="50" step="0.05" value="1">
+        <label for="limItem">Max / item</label><input id="limItem" type="number" min="0.15" max="50" step="0.05" value="0.5">
+        <button type="submit">Set</button>
+      </form>
+      <div class="presets">
+        <button type="button" class="pre" data-b="0.5" data-i="0.25">Tight</button>
+        <button type="button" class="pre" data-b="1" data-i="0.5">Default</button>
+        <button type="button" class="pre" data-b="10" data-i="6">Generous</button>
       </div>
     </div>
     <div class="card">
@@ -178,6 +194,7 @@ async function refreshWallet() {
   try {
     const w = await (await fetch("/api/wallet")).json();
     budget(w.spent_kas, w.budget_kas, w.max_per_item_kas);
+    if (document.activeElement !== $("limBudget") && document.activeElement !== $("limItem")) { $("limBudget").value = w.budget_kas; $("limItem").value = w.max_per_item_kas; }
     if (w.address) { const a = $("addr"); a.textContent = w.address.slice(0, 14) + "…" + w.address.slice(-6); a.href = w.explorer; }
     else $("addr").textContent = "mock wallet";
     $("balance").innerHTML = (w.balance_kas != null ? w.balance_kas.toLocaleString("en", {maximumFractionDigits: 4}) : "–") + " <small>KAS</small>";
@@ -209,7 +226,7 @@ async function ask(text) {
       await new Promise(res => setTimeout(res, 160));
     }
     add("msg bot", '<div class="who">' + esc(j.agent) + " · " + j.seconds + " s</div>" + linkify(j.answer));
-    budget(j.spent_kas, j.budget_kas);
+    budget(j.spent_kas, j.budget_kas, j.max_per_item_kas);
     refreshWallet(); setTimeout(refreshWallet, 4000);
   } catch (e) { clearInterval(tick); wait.remove(); add("msg bot", "Request failed: " + esc(String(e))); }
   finally { document.querySelectorAll("button").forEach(b => b.disabled = false); }
@@ -222,6 +239,16 @@ $("tamper").addEventListener("click", async () => {
   $("tamper").textContent = "③ Tamper the site: " + (tampered ? "ON" : "off"); $("tamper").classList.toggle("on", tampered);
   sep("— site now serves " + (tampered ? "a MODIFIED Q4 report" : "the genuine reports"));
 });
+async function setLimits(b, i) {
+  const r = await fetch("/api/budget", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({budget_kas: b, max_per_item_kas: i})});
+  const j = await r.json();
+  if (j.error) return;
+  $("limBudget").value = j.budget_kas; $("limItem").value = j.max_per_item_kas;
+  sep("— limits set: budget " + j.budget_kas + " KAS, max " + j.max_per_item_kas + " KAS per item");
+  refreshWallet();
+}
+$("limits").addEventListener("submit", e => { e.preventDefault(); setLimits(parseFloat($("limBudget").value), parseFloat($("limItem").value)); });
+document.querySelectorAll(".pre").forEach(b => b.addEventListener("click", () => setLimits(parseFloat(b.dataset.b), parseFloat(b.dataset.i))));
 $("reset").addEventListener("click", async () => {
   await fetch("/api/reset", {method: "POST"}); tampered = false;
   $("tamper").textContent = "③ Tamper the site: off"; $("tamper").classList.remove("on");
