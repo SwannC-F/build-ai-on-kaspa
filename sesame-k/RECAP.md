@@ -38,6 +38,15 @@
 - **Les dépenses demandent `ADMIN_TOKEN`** en mode testnet (dans `.env`, jamais commité).
 - **Clés** : chacun crée son propre `.env` (`cp .env.example .env`). Wallet testnet : `faucet-tn10.kaspanet.io` dans un navigateur (protégé par Cloudflare).
 
+## Laptop de scène (V, 28/11) : runbook `pitch/DEMO-LAPTOP-FR.md`
+Laptop Linux neuf, clés fraîches générées sur place (jamais de transfert de clé), financé depuis le PC de dev :
+```bash
+./run.sh setup && ./run.sh init-env   # puis envoyer l'adresse publique affichée pour financement (>= 5 KAS)
+./run.sh preflight                    # T-30 : checklist verte/rouge en français
+./run.sh warmup                       # 1 pas d'agent + 1 ancrage, track record VALID déjà prêt (< 1 KAS)
+./run.sh demo-day                     # site testnet + onglets navigateur ; Plan B : ./run.sh stage-replay
+```
+
 ## Lancer en 1 minute
 ```bash
 cd sesame-k
