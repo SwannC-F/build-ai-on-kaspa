@@ -3,7 +3,7 @@
 *Hackathon « Build AI on Kaspa » (GDG EPITA × GDG ESIEA), 28/11/2026, thème Finance × IA sur Kaspa. État au 28/11 ~12 h 10.*
 
 ## Le projet en une phrase
-**Un agent de trading IA qui achète ses signaux de marché à l'appel, payés en KAS sur Kaspa, et qui ancre chaque décision sur la blockchain pour avoir un historique vérifiable.**
+**Un agent de trading IA qui achète ses signaux de marché à l'appel, payés en KAS sur Kaspa, et qui ancre ses décisions (racine de Merkle) sur Kaspa pour avoir un historique vérifiable.**
 
 ## Pourquoi c'est intéressant (angle jury)
 - **Les agents IA ne peuvent pas avoir de carte bancaire.** Avec Kaspa, ils peuvent payer chaque requête de données en quelques centaines de millisecondes (10 blocs/s), ce qui rend le paiement à l'appel réaliste.
@@ -89,15 +89,15 @@ Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,25 KAS** → p
 - Heure limite de rendu, format attendu (repo ? vidéo ?), critères du jury.
 - Le code écrit avant aujourd'hui est-il autorisé ? Par prudence, SESAME (notre bot existant) est présenté comme une passerelle optionnelle.
 
-## Assets pitch (28/11, étape pitch)
+## Assets pitch (28/11, v3 = le deck à présenter)
 Tous dans `sesame-k/pitch/` :
 | Fichier | Rôle |
 |---|---|
-| `SESAME-K-Pitch-v2.pptx` | Deck v2 : 8 slides 16:9, notes FR chronométrées 3:00 (slides 1-5 et 8 = visuels 01-06, slides 6-7 construites en texte/formes) |
-| `SESAME-K-Pitch-v2.pdf` | Export PDF du deck v2 (LibreOffice) |
-| `build_deck_v2.py` | Script de génération (`.venv/bin/python pitch/build_deck_v2.py`, python-pptx) |
-| `CUE-CARDS-FR.md` | Quoi dire et cliquer, seconde par seconde, commandes `stage`, `stage-replay`, `site`, `hello` |
-| `DEMO-CHECKLIST.md` | Checklist T-30 min + arbre de décision Plan B |
-| `VIDEO-PLAN-B.md` | Script vidéo 60 s plan par plan + commande d'enregistrement GNOME Wayland (non enregistrée) |
-Existants (équipier) : `01-06 *.jpg`, `deck.html`, `SESAME-K-Pitch-Deck.pptx/.pdf`, `SESAME-K-OnePager-Jury.pdf`, `JURY-MASTER-PACK-FR.md`, `JURY-QA-AND-SCORING.md`, `DEMO-RUNBOOK-AND-PLAN-B.md`, `txids-tn10.txt`, `stage-run-1212.log`.
-Honnêteté : kaspa402 testé hors ligne seulement ; jeton L2 et covenants Toccata = feuille de route (section L2 de `txids-tn10.txt` : « NOT DEPLOYED YET »).
+| **`SESAME-K-Pitch-v3.pptx`** | **Deck à présenter** : 9 slides 16:9, schémas en formes/connecteurs natifs éditables, notes FR chronométrées = 3:00 (12/12/16/18/50/22/20/18/12 s) |
+| `SESAME-K-Pitch-v3.pdf` | Export PDF du deck v3 (LibreOffice) ; rendus PNG dans `v3-render/` |
+| `SESAME-K-OnePager-v3.pdf` (+ `.pptx`) | Fiche jury d'une page : problème, solution, preuves, mini-architecture, liens |
+| `build_deck_v3.py` | Génère le deck et la fiche (`.venv/bin/python pitch/build_deck_v3.py`, python-pptx) |
+| `CUE-CARDS-FR.md` | Mis à jour à l'ordre des slides v3 : quoi dire et cliquer, commandes `stage`, `stage-replay`, `site` |
+| `DEMO-CHECKLIST.md`, `VIDEO-PLAN-B.md` | Checklist T-30 min, script vidéo 60 s plan B |
+Anciens (ne plus présenter) : `SESAME-K-Pitch-v2.pptx/.pdf`, `build_deck_v2.py`, `SESAME-K-Pitch-Deck.*`, `SESAME-K-OnePager-Jury.pdf`. Utiles : `01-06 *.jpg`, `deck.html`, `JURY-MASTER-PACK-FR.md`, `JURY-QA-AND-SCORING.md`, `DEMO-RUNBOOK-AND-PLAN-B.md`, `PROOFS.md`, `txids-tn10.txt`, `stage-run-1212.log`.
+Honnêteté (dans le deck) : aligné sur kaspa-x402 (non certifié), non audité, testnet-10 uniquement, paper trading ; jeton SKC L2 construit et testé mais NON déployé (`txids-tn10.txt` : « NOT DEPLOYED YET ») ; SESAME = pont optionnel ; sub-cent via covenants Toccata = conditionnel.

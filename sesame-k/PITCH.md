@@ -5,7 +5,7 @@
 2. **Problème** : les agents autonomes ne peuvent pas s'abonner à des API (clés, cartes, comptes). Le HTTP 402 existe depuis 1997, inutilisé.
 3. **Solution** : HTTP 402 + paiement Kaspa par appel + Gemini qui décide si un signal vaut son prix. Architecture : **Google ADK + MCP + Kaspa** (agent ADK/Gemini -> outils MCP -> serveur x402 SESAME-K -> Kaspa testnet-10).
 4. **Démo live 90 s = `./run.sh stage`** (testnet-10 réel, ~65 s) : 402 brut -> vrai paiement du brief 0,25 KAS -> vérifié on-chain -> décision expliquée -> rafale de 3 appels payants -> ancrage -> track record VALID -> falsification TAMPERED, avec tous les liens explorateur. **Plan B : `./run.sh stage-replay`** (preuves réelles enregistrées + même déroulé en mock, bandeau REPLAY / MOCK).
-5. **Pourquoi Kaspa est indispensable** (4 points, chiffres mesurés sur testnet-10) :
+5. **Pourquoi Kaspa convient** (4 points, chiffres mesurés sur testnet-10) :
    - **Cadence** : 10 blocs/s ; déblocage en quelques secondes (6-9 s mesurés, la vérification passe par l'indexeur REST ; la confirmation du bloc lui-même est plus rapide, le chemin wRPC/mempool est la piste pour descendre sous la seconde).
    - **Frais prévisibles** : plancher de 100 sompi/gramme, environ 0,002 KAS par paiement avec payload (mesuré sur de vrais paiements TN10).
    - **Prix : 0,2 à 0,3 KAS par appel (environ un demi-centime)**, et c'est une **force, pas un défaut** : nous avons mesuré on-chain que 0,01 KAS est impossible sur L1 (masse de stockage KIP-9 rejetée) ; d'où ~0,2 KAS. Sous le centime plus tard via les covenants Toccata (au conditionnel).
