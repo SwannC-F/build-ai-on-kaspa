@@ -1,0 +1,10 @@
+[15:24:36] server up on http://127.0.0.1:8414 (testnet, throwaway DB)
+[15:24:36] mode: {"mode": "real", "network": "kaspa-testnet-10"}
+[15:24:40] recording started
+[15:25:10] network: DAA moved=False (- -> -) bps=-
+[15:25:49] brief purchase done=True txid=f97e0c6f1cba45b5f381c9dc4a02b1c8c0ebee9154af627215fb7ba307e7b000
+[15:26:18] agent step out: "Étape de l'agent\n\nBUY @ 0,1177 (raison : TREND_UP_FLAT)\n\nBUY ACHAT : gain attendu 1,94 KAS > coût 0,20 KAS x0,0 (vol 0,15 %, confiance 0,59, budget restant 20,0" txid=6d476454b75adcdb35c24e3c23adf80c9e1c34d7b71dea6c39264615bb0647ca
+
+# 2026-11-28 15:27 proof video (real testnet-10 run)
+proof-video brief  f97e0c6f1cba45b5f381c9dc4a02b1c8c0ebee9154af627215fb7ba307e7b000  https://explorer-tn10.kaspa.org/txs/f97e0c6f1cba45b5f381c9dc4a02b1c8c0ebee9154af627215fb7ba307e7b000
+proof-video agent_step  6d476454b75adcdb35c24e3c23adf80c9e1c34d7b71dea6c39264615bb0647ca  https://explorer-tn10.kaspa.org/txs/6d476454b75adcdb35c24e3c23adf80c9e1c34d7b71dea6c39264615bb0647ca

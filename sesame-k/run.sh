@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SESAME-K runner. Usage: ./run.sh setup | init-env | preflight | warmup | demo-day | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | frugal | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-live | adk-web | test | stop | clean
+# SESAME-K runner. Usage: ./run.sh setup | init-env | preflight | warmup | proof-video | demo-day | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | frugal | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-live | adk-web | test | stop | clean
 set -euo pipefail
 cd "$(dirname "$0")"
 export TMPDIR="$PWD/.tmp"; mkdir -p "$TMPDIR"
@@ -43,6 +43,8 @@ case "$cmd" in
     exec "$PYL" scripts/laptop.py init-env;;
   preflight)    # T-30 checklist (green/red lines in French, non-zero exit on blockers)
     exec "$PYL" scripts/laptop.py preflight;;
+  proof-video)  # real testnet-10 browser capture (CDP, page only) -> pitch/SESAME-K-proof-real-testnet.webm (< 2 KAS)
+    exec "$PYL" scripts/record_proof_video.py;;
   warmup)       # testnet: one agent step + one anchor, wait for indexation, verify track record VALID (< 1 KAS)
     exec "$PYL" scripts/laptop.py warmup;;
   token-copy)   # copy the admin token to the clipboard (never printed)
