@@ -31,3 +31,14 @@ warmup: paiement signal orderbook  f19ddd374fc2213635218f21f02f266a70295123c3348
 warmup: paiement signal volatility  97401c2e9e21507fbea4a11c9864ace996eccccf4bd24d52d225ffce66eaf59c  https://explorer-tn10.kaspa.org/txs/97401c2e9e21507fbea4a11c9864ace996eccccf4bd24d52d225ffce66eaf59c
 warmup: ancrage SK1  a0e5a19ac61196ccdb63600cc4b7d93cbd4431c32b547a61e10b7720678e19de  https://explorer-tn10.kaspa.org/txs/a0e5a19ac61196ccdb63600cc4b7d93cbd4431c32b547a61e10b7720678e19de
 # result: track record VALID
+
+# --- Vault humain↔IA (TN10, 28/11/2026): mandat humain -> agent, kill switch, retour; status = MANDAT VÉRIFIÉ ---
+vault address (human key, never shown to the agent)  kaspatest:qqz7435sv4xla5d7xn23mhqghz4eelpl77t4uw0vgx6wqctvds5rzpn2phhka  https://explorer-tn10.kaspa.org/addresses/kaspatest:qqz7435sv4xla5d7xn23mhqghz4eelpl77t4uw0vgx6wqctvds5rzpn2phhka
+fund vault 5 KAS (agent wallet -> vault)  7defb255f71f8adf96da50f431c88e24b7afd07e631077f7430cf5a721def515  https://explorer-tn10.kaspa.org/txs/7defb255f71f8adf96da50f431c88e24b7afd07e631077f7430cf5a721def515
+GRANT 2 KAS vault -> agent, payload SKV1+sha256(policy) cbfe939d4da7674dfd3e64163183d2dd587009d72c5c437821588c7e03d7b476 (max 1 KAS/h, max price 0.25, providers self, 2h)  2bb5a3167e76f5d2de359299aa3deed41af23533228c4fe8b84d0ebf2d2b3f0e  https://explorer-tn10.kaspa.org/txs/2bb5a3167e76f5d2de359299aa3deed41af23533228c4fe8b84d0ebf2d2b3f0e
+agent buy 1 within mandate, orderbook 0.2 KAS  c125a82f11a46ff987c36e26887bf0fed9e218407130e3b5e3cabfe2eae8b920  https://explorer-tn10.kaspa.org/txs/c125a82f11a46ff987c36e26887bf0fed9e218407130e3b5e3cabfe2eae8b920
+agent buy 2 within mandate, orderbook 0.2 KAS  e1bb71c191415cf78cf0d2e6e58a9dee6b64b274b8ec085b0f0898196861ea6d  https://explorer-tn10.kaspa.org/txs/e1bb71c191415cf78cf0d2e6e58a9dee6b64b274b8ec085b0f0898196861ea6d
+# buy 3 volatility 0.3 KAS: SKIPPED skip_vault_policy (price_above_max 0.25), no tx
+SWEEP 1.6 KAS agent -> vault (agent key, payload SKV2+hash)  7a8077b46da068cc290884c1fa9865113b0b68c71db5cdaa98337f03be7615b1  https://explorer-tn10.kaspa.org/txs/7a8077b46da068cc290884c1fa9865113b0b68c71db5cdaa98337f03be7615b1
+REVOKE kill switch, payload SKV0+hash (first attempt failed locally: 0.2 KAS output = storage-mass fee > MAX_FEE; re-sent with 1 KAS; agent already refused buys from the local flag)  cf27584b202c19826638792d83eba44afcf0345f3d7cbadbd758969080ea47fe  https://explorer-tn10.kaspa.org/txs/cf27584b202c19826638792d83eba44afcf0345f3d7cbadbd758969080ea47fe
+# result: after revoke a buy is refused (revoked); status: MANDAT VÉRIFIÉ, revoke on-chain OK
