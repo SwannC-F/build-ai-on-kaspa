@@ -1,0 +1,17 @@
+{
+ "hashrate": {"hashrate": 319411.1766885574},
+ "blockdag": {"networkName": "kaspa-mainnet", "difficulty": 1.595836171800852e+16, "virtualDaaScore": "604365612"},
+ "fee": {"priorityBucket": {"feerate": 100, "estimatedSeconds": 0.0035}, "normalBuckets": [{"feerate": 100, "estimatedSeconds": 0.0035}], "lowBuckets": [{"feerate": 100, "estimatedSeconds": 0.0035}]},
+ "price": {"price": 0.02630694},
+ "address_txs": [
+  {"transaction_id": "aa11", "block_time": 1795857078069, "is_accepted": true,
+   "inputs": [{"previous_outpoint_address": "kaspa:qdemo_other", "previous_outpoint_amount": 30000000000000}],
+   "outputs": [{"amount": 25000000000000, "script_public_key_address": "kaspa:qdemo_watch"}, {"amount": 4999000000000, "script_public_key_address": "kaspa:qdemo_other"}]},
+  {"transaction_id": "bb22", "block_time": 1795857000000, "is_accepted": true,
+   "inputs": [{"previous_outpoint_address": "kaspa:qdemo_watch", "previous_outpoint_amount": 20000000000000}],
+   "outputs": [{"amount": 19999000000000, "script_public_key_address": "kaspa:qdemo_other"}]},
+  {"transaction_id": "cc33", "block_time": 1795856000000, "is_accepted": true,
+   "inputs": [{"previous_outpoint_address": "kaspa:qdemo_other", "previous_outpoint_amount": 100000000}],
+   "outputs": [{"amount": 99000000, "script_public_key_address": "kaspa:qdemo_watch"}]}
+ ]
+}

@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+httpx
+pytest
+# KASPA_MODE=testnet only (prebuilt wheel, no compile):
+kaspa==2.1.0
