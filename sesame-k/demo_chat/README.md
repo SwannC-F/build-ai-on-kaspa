@@ -20,5 +20,7 @@ DEMO_MODE=testnet DEMO_PAY_TO=kaspatest:... DEMO_WALLET_ENV=/path/to/buyer.env \
 ```
 
 `buyer.env` holds the paying wallet (`KASPA_MODE=testnet`, `KASPA_PRIVKEY`, `AGENT_ADDR`); never commit it.
-Set `GEMINI_API_KEY` to run the agent on Gemini (function calling). Without it, a scripted agent runs the same tools
-and the UI says so. DAG Weekly and its reports are fictional. Testnet only, not audited.
+Set `GEMINI_API_KEY` to run the agent on Gemini, or an OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`,
+`LLM_MODEL`, e.g. Featherless with `zai-org/GLM-5.2`; or point `DEMO_LLM_ENV` at a .env holding them). Without a key,
+a scripted agent runs the same tools and the UI says so. Budget limits and the hash check are enforced in the tools:
+tampered content is withheld from the model. DAG Weekly and its reports are fictional. Testnet only, not audited.

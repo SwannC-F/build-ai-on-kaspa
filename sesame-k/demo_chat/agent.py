@@ -25,7 +25,8 @@ How you work:
 - Start by reading the page the user is talking about with read_page. The research site is at {{base}}/.
 - Premium content answers HTTP 402 Payment Required with a price. To get it, call buy with its URL.
 - Spending rules, enforced by the buy tool: at most {MAX_PER_ITEM_KAS:g} KAS per item, {BUDGET_KAS:g} KAS in total.
-  If something costs more, do not try to get around it: tell the user the price and that it is over budget.
+  Always call buy when the user wants premium content, even if it looks expensive: the tool decides and refuses
+  what is over budget. If it refuses, do not try to get around it: tell the user the price and the reason.
 - Every purchase returns hash_ok. If hash_ok is false, the content is not what the site announced:
   do not use it, say so plainly, and give the transaction link so the user can dispute it.
 - When you used paid content, end your answer with the price, the transaction link, and "content verified" or not.
@@ -105,8 +106,13 @@ class Tools:
         _step(self.steps, "hash-ok" if ok else "hash-bad",
               "Content matches the hash the site announced" if ok
               else "Content does NOT match the announced hash: tampered")
-        return {"bought": True, "price_kas": price, "txid": p["txid"], "tx_link": link, "hash_ok": ok,
-                "spent_total_kas": round(SPENT["kas"], 4), "content": r2.text[:4000]}
+        out = {"bought": True, "price_kas": price, "txid": p["txid"], "tx_link": link, "hash_ok": ok,
+               "spent_total_kas": round(SPENT["kas"], 4)}
+        if ok:
+            out["content"] = r2.text[:4000]
+        else:   # tampered: the content is withheld from the model, so it cannot repeat it
+            out["content_withheld"] = "content does not match the announced hash; not passed on"
+        return out
 
 
 DECLS = [
@@ -142,6 +148,48 @@ async def _gemini_agent(msg, tools, key):
     return "I stopped after too many steps."
 
 
+def _openai_config():
+    """OpenAI-compatible endpoint (Featherless, OpenRouter, OpenAI...). From env, or from the .env file at
+    DEMO_LLM_ENV (read here, never printed): LLM_BASE_URL, LLM_API_KEY (or FEATHERLESS_API_KEY), LLM_MODEL."""
+    env = dict(os.environ)
+    path = os.environ.get("DEMO_LLM_ENV")
+    if path and os.path.isfile(path):
+        for k, v in re.findall(r"^([A-Z_]+)=(.*)$", open(path, encoding="utf-8").read(), re.M):
+            env.setdefault(k, v.strip().strip('"'))
+    key = env.get("LLM_API_KEY") or env.get("FEATHERLESS_API_KEY")
+    if not key:
+        return None
+    return {"base": env.get("LLM_BASE_URL", "https://api.featherless.ai/v1").rstrip("/"), "key": key,
+            "model": env.get("LLM_MODEL") or env.get("FEATHERLESS_MODEL") or "zai-org/GLM-5.2"}
+
+
+async def _openai_agent(msg, tools, cfg):
+    fns = [{"type": "function", "function": {"name": d["name"], "description": d["description"],
+                                              "parameters": {"type": "object", "properties": {"url": {"type": "string"}},
+                                                             "required": ["url"]}}} for d in DECLS]
+    messages = [{"role": "system", "content": SYSTEM_PROMPT.replace("{base}", tools.base)},
+                {"role": "user", "content": msg}]
+    async with httpx.AsyncClient(timeout=120) as h:
+        for _ in range(8):
+            r = await h.post(cfg["base"] + "/chat/completions", headers={"Authorization": f"Bearer {cfg['key']}"},
+                             json={"model": cfg["model"], "messages": messages, "tools": fns, "max_tokens": 900})
+            r.raise_for_status()
+            m = r.json()["choices"][0]["message"]
+            calls = m.get("tool_calls") or []
+            messages.append({"role": "assistant", "content": m.get("content") or "", **({"tool_calls": calls} if calls else {})})
+            if not calls:
+                return re.sub(r"<think>[\s\S]*?</think>", "", m.get("content") or "").strip()
+            for call in calls:
+                fn = getattr(tools, call["function"]["name"], None)
+                try:
+                    args = json.loads(call["function"].get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                out = await fn(**args) if fn else {"error": "unknown tool"}
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(out)[:6000]})
+    return "I stopped after too many steps."
+
+
 async def _scripted_agent(msg, tools):
     """Same tools, fixed reasoning: used when no Gemini key is configured (labelled as such in the UI)."""
     await tools.read_page("/")
@@ -163,13 +211,16 @@ async def run(msg, *, base, mode):
     steps = []
     tools = Tools(base, mode, steps)
     key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    oai = None if key else _openai_config()
     t0 = time.time()
     try:
         if key:
             answer, who = await _gemini_agent(msg, tools, key), f"Gemini ({GEMINI_MODEL})"
+        elif oai:
+            answer, who = await _openai_agent(msg, tools, oai), oai["model"]
         else:
             answer, who = await _scripted_agent(msg, tools), "scripted agent (no Gemini key)"
     except httpx.HTTPError as e:
-        answer, who = f"The model call failed ({type(e).__name__}). Check GEMINI_API_KEY.", "error"
+        answer, who = f"The model call failed ({type(e).__name__}). Check the LLM key.", "error"
     return {"answer": answer, "steps": steps, "agent": who, "spent_kas": round(SPENT["kas"], 4),
             "budget_kas": BUDGET_KAS, "seconds": round(time.time() - t0, 1)}
