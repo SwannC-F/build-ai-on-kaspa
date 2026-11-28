@@ -4,7 +4,8 @@
   "description": "Build AI on Kaspa hackathon (GDG EPITA, 28/11/2026)",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "smoke": "node js/smoke.js"
   },
   "keywords": [],
   "author": "",

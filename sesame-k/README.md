@@ -8,11 +8,13 @@ fait un trade **papier**, et ancre sur la chaîne la racine merkle (32 octets) d
 ## Run
 ```
 ./run.sh setup            # venv + deps (already done here)
-./run.sh test             # 121 tests, mock chain/fixtures, no network, ~3 s
+./run.sh test             # 166 tests, mock chain/fixtures, no network, ~3 s
 ./run.sh demo 20          # headless mock demo, 20 s, then stops
 ./run.sh killer-demo      # headline -> GET /v1/brief 402 (0.05 KAS) -> pay -> verify -> fused signal -> paper rebalance -> verify, then stops
 ./run.sh run-server       # http://127.0.0.1:8402/  (dashboard)  KASPA_MODE=mock by default
 ./run.sh run-agent        # start auto loop on a running server (or use the dashboard buttons)
+./run.sh mcp              # MCP server, stdio   | ./run.sh mcp-http  # streamable HTTP 127.0.0.1:8765/mcp
+./run.sh adk-demo         # Google ADK agent loads the 8 MCP tools   | ./run.sh adk-web  # ADK dev UI 127.0.0.1:8000
 ```
 Real testnet: put `KASPA_PRIVKEY` / `KASPA_ADDRESS` in `.env` (chmod 600, gitignored; see `.env.example`), fund the address from the
 TN10 faucet in a browser (https://faucet-tn10.kaspanet.io/), then `KASPA_MODE=testnet ./run.sh run-server`.
@@ -59,3 +61,29 @@ Paper trading only, TESTNET-10 payments only; whale/chain metrics are read-only 
 - Mock mode is fully offline with one price feed (the collectors' fixture candles); the killer demo applies a labelled, deterministic
   uptrend scenario so headline + momentum fuse to a paper BUY. Mock data never contains mainnet addresses (`kaspatest:qdemo_watch`, network `mock-fixture`).
 - `/signal/*?symbol=` only accepts the configured symbol (else 400). Backtest card = price-momentum leg only (sentiment/on-chain = 0 historically).
+
+## Kaspa SDKs / SDK Kaspa
+**EN** — Python: `kaspa==2.1.0` (in `requirements.txt`, used for TN10 signing/submit). JS: official WASM SDK v2.1.0 (GitHub release of rusty-kaspa; the npm `kaspa` packages are stuck at 0.13), installed from the repo root (`npm install`); `npm run smoke` (repo root) connects to testnet-10 via the Resolver and prints server and DAG info.
+**FR** — Python : `kaspa==2.1.0` (`requirements.txt`, signature/envoi TN10). JS : SDK WASM officiel v2.1.0 (release GitHub rusty-kaspa ; les paquets npm `kaspa` sont bloqués en 0.13), installé depuis la racine du dépôt (`npm install`) ; `npm run smoke` se connecte à testnet-10 via le Resolver.
+
+## MCP server / Serveur MCP
+**EN** — `sesamek/mcp_server.py` exposes 8 tools: `get_price_menu`, `buy_signal`, `get_market_brief`, `run_trading_step`, `verify_decision`, `anchor_now`, `get_portfolio`, `wallet_status`. Stdio: `./run.sh mcp`; HTTP: `./run.sh mcp-http` (loopback only). Offline mock by default; with a real TN10 server on `SESAMEK_URL` and a wallet in `.env`, payments are signed locally. The key is never returned. See `docs/MCP.md`.
+**FR** — 8 outils MCP (menu des prix, achat de signal, brief marché, pas de trading papier, vérification, ancrage, portefeuille, état du wallet). Stdio : `./run.sh mcp` ; HTTP : `./run.sh mcp-http` (loopback). Mock hors-ligne par défaut ; clé jamais renvoyée. Voir `docs/MCP.md`.
+
+## Google ADK agent / Agent Google ADK
+**EN** — `adk_agent/` is a Google ADK agent (`sesame_k_trader`, Gemini `gemini-2.5-flash`, override `SESAMEK_ADK_MODEL`) that loads the MCP tools over stdio. `pip install -r requirements-adk.txt`, set `GEMINI_API_KEY` or `GOOGLE_API_KEY` (env or `.env`), then `./run.sh adk-demo` or `./run.sh adk-web`. Without a key the demo only proves the wiring (8 tools loaded). Paper only, TN10 only. See `docs/ADK.md`.
+**FR** — `adk_agent/` : agent Google ADK (Gemini) qui charge les outils MCP en stdio. Installer `requirements-adk.txt`, définir `GEMINI_API_KEY` ou `GOOGLE_API_KEY`, puis `./run.sh adk-demo` / `adk-web`. Sans clé, seul le câblage est vérifié.
+
+## Architecture
+```
+ ADK agent (Gemini)
+        |  MCP (stdio / streamable HTTP)
+        v
+ MCP tools (sesamek/mcp_server.py, 8 tools)
+        |  HTTP 402 -> pay -> X-PAYMENT
+        v
+ SESAME-K x402 server (FastAPI :8402)  -->  decisions hashed, merkle root anchored
+        |  tx payload = request_id / SK1+root
+        v
+ Kaspa testnet-10
+```

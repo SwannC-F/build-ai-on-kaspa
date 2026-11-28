@@ -3,7 +3,7 @@
 ## Slides (6)
 1. **SESAME-K** : trading IA qui paie ses signaux, sur Kaspa. (nom, tagline, équipe)
 2. **Problème** : les agents autonomes ne peuvent pas s'abonner à des API (clés, cartes, comptes). Le HTTP 402 existe depuis 1997, inutilisé.
-3. **Solution** : HTTP 402 + paiement Kaspa par appel + Gemini qui décide si un signal vaut son prix.
+3. **Solution** : HTTP 402 + paiement Kaspa par appel + Gemini qui décide si un signal vaut son prix. Architecture : **Google ADK + MCP + Kaspa** (agent ADK/Gemini -> outils MCP -> serveur x402 SESAME-K -> Kaspa testnet-10).
 4. **Démo live 90 s** : killer demo (titre frais -> l'agent appelle `/v1/brief` -> 402 0,05 KAS -> paiement TN10 -> vérifié -> signal Gemini + score de fusion -> rééquilibrage papier -> lien explorateur), puis burst et ancrage.
 5. **Pourquoi Kaspa + IA vérifiable** : 10 blocs/s, confirmation visible en ~1-2 s (cible, non mesurée sur TN10 réel : à confirmer avant de l'annoncer), frais faibles, champ payload pour lier paiement et appel, décisions ancrées (racine merkle) = historique infalsifiable.
 6. **Roadmap** : moteur SESAME complet, marketplace x402 multi-fournisseurs (2 endpoints intel déjà vendus : `/v1/sentiment` 0,01 KAS, `/v1/brief` 0,05 KAS), mainnet seulement après audit.
@@ -20,6 +20,7 @@
 Vidéo de 60 s d'un run live, run mock enregistré (badge orange affiché, on le dit) ; txids TN10 réels à ajouter ici seulement après un vrai run (aucun n'a été soumis à ce jour, solde 0), bouton mode MOCK (badge orange affiché, on le dit).
 
 ## Q&A (secours)
+- **Agent ADK + MCP** (architecture, pas dans la démo live : l'agent ADK exige une clé Gemini et la conversation n'a pas été exécutée ; seul le câblage des 8 outils MCP est prouvé, `./run.sh adk-demo`). Si on le demande : montrer `./run.sh adk-demo`. Option démo (seulement après un run réussi avec clé, sinon ne pas la faire) : l'agent ADK achète un brief via `get_market_brief`.
 - **Étape** : Gemini choisit quels signaux acheter selon son budget, le paiement apparaît, le chrono paiement -> accès s'affiche. À montrer si on nous le demande, pas dans les 3 min.
 
 ## Honnêteté (backtest)

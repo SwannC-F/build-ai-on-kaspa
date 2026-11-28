@@ -1,0 +1,2 @@
+google-adk>=2,<3   # Google Agent Development Kit (optional; not in requirements.txt)
+python-dotenv

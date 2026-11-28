@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | test | stop | clean
+# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | mcp | mcp-http | adk-demo | adk-web | test | stop | clean
 set -euo pipefail
 cd "$(dirname "$0")"
 export TMPDIR="$PWD/.tmp"; mkdir -p "$TMPDIR"
@@ -58,6 +58,14 @@ print('explain  :',d['llm']['explanation'][:200])"
     D=$(curl -s "http://127.0.0.1:$PORT/api/decisions" | $PY -c "import sys,json;d=json.load(sys.stdin);print(d[0]['id'] if d else '')")
     [ -n "$D" ] && curl -s "http://127.0.0.1:$PORT/api/verify/$D" | cut -c1-240; echo
     echo "dashboard: http://127.0.0.1:$PORT/ (stopping now)";;
+  mcp)          # MCP server over stdio (8 tools); mock/offline unless a testnet server + .env wallet exist
+    exec $PY -m sesamek.mcp_server;;
+  mcp-http)     # MCP streamable HTTP on 127.0.0.1 only, /mcp (MCP_PORT, default 8765)
+    exec $PY -m sesamek.mcp_server --http --port "${MCP_PORT:-8765}";;
+  adk-demo)     # Google ADK agent wired to the MCP server (skips the LLM turns if no GEMINI_API_KEY/GOOGLE_API_KEY)
+    exec $PY -m adk_agent.run_demo;;
+  adk-web)      # ADK dev UI, loopback only (ADK_PORT, default 8000). Needs a Gemini key to chat.
+    exec .venv/bin/adk web --host 127.0.0.1 --port "${ADK_PORT:-8000}" .;;
   test) $PY -m pytest -q tests;;
   stop) pkill -f "uvicorn sesamek.app" || true;;
   clean) rm -rf .tmp ledger.db; find . -name __pycache__ -not -path './.venv/*' -prune -exec rm -rf {} +;;
