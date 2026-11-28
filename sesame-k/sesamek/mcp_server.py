@@ -27,7 +27,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 DEFAULT_URL = "http://127.0.0.1:8402"
-SignalName = Literal["orderbook", "volatility", "sentiment", "brief"]
+SignalName = Literal["orderbook", "volatility", "sentiment", "brief", "funding"]
 
 
 def _log(msg: str) -> None:
@@ -156,7 +156,7 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
     @mcp.tool()
     async def get_price_menu() -> dict[str, Any]:
         """List every paid SESAME-K signal and its price in KAS (testnet-10): /signal/orderbook, /signal/volatility,
-        /v1/sentiment (0.2 KAS) and /v1/brief (0.25 KAS). The ticker is free. Costs nothing."""
+        /v1/sentiment (0.2 KAS), /v1/brief (0.25 KAS, dynamic with PRICE_MODE=dynamic) and /v1/funding (0.3 KAS). The ticker is free. Costs nothing."""
         b = await be()
         st, q = await b.call("GET", "/signal/quote")
         if st != 200:
@@ -169,12 +169,12 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
     @mcp.tool()
     async def buy_signal(name: SignalName) -> dict[str, Any]:
         """Buy one paid signal as the agent: GET -> 402 -> pay KAS on testnet-10 (or the mock chain) -> retry with the
-        txid -> signal. `name` is one of orderbook (0.2 KAS), volatility (0.3), sentiment (0.2), brief (0.25); see
+        txid -> signal. `name` is one of orderbook (0.2 KAS), volatility (0.3), sentiment (0.2), brief (0.25), funding (0.3: KAS perp funding rate + open interest); see
         get_price_menu. Spends KAS within the hourly budget cap. Returns the signal, txid, latency and explorer url."""
         b = await be()
         from .server import price_sompi
         from .config import SOMPI
-        if (e := await pay_checks(b, price_sompi(b.s, name) / SOMPI)):
+        if (e := await pay_checks(b, price_sompi(b.s, name, getattr(b.sk, "collectors", None)) / SOMPI)):
             return e
         try:
             sig, info = await b.agent.buy(name)
@@ -189,8 +189,9 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
     async def get_market_brief() -> dict[str, Any]:
         """Buy /v1/brief (0.25 KAS) and return the whole brief: headlines, sentiment, market, chain pulse, whale events,
         the fused BUY/SELL/HOLD signal and its explanation. Does not trade (use run_trading_step for that)."""
+        from .server import price_kas as srv_price_kas
         b = await be()
-        if (e := await pay_checks(b, b.s.v1_prices["brief"])):
+        if (e := await pay_checks(b, srv_price_kas(b.s, "brief", getattr(b.sk, "collectors", None)))):
             return e
         try:
             sig, info = await b.agent.buy("brief")

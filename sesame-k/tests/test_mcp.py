@@ -53,7 +53,7 @@ def test_list_tools_and_schemas():
             assert t.inputSchema["type"] == "object"
         assert tools["buy_signal"].inputSchema["required"] == ["name"]
         assert set(tools["buy_signal"].inputSchema["properties"]["name"]["enum"]) == {
-            "orderbook", "volatility", "sentiment", "brief"}
+            "orderbook", "volatility", "sentiment", "brief", "funding"}
         assert tools["verify_decision"].inputSchema["required"] == ["decision_id"]
         for n in TOOLS - {"buy_signal", "verify_decision"}:
             assert not tools[n].inputSchema.get("required")

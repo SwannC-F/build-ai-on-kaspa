@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | measure-tx | mcp | mcp-http | adk-demo | adk-web | test | stop | clean
+# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-web | test | stop | clean
 set -euo pipefail
 cd "$(dirname "$0")"
 export TMPDIR="$PWD/.tmp"; mkdir -p "$TMPDIR"
@@ -92,6 +92,36 @@ import sys,json;d=json.load(sys.stdin);print(d.get('before'),'->',d.get('after')
     exec $PY -m adk_agent.run_demo;;
   adk-web)      # ADK dev UI, loopback only (ADK_PORT, default 8000). Needs a Gemini key to chat.
     exec .venv/bin/adk web --host 127.0.0.1 --port "${ADK_PORT:-8000}" .;;
+  hello)        # kaspa402 quickstart: ~10-line paywalled app (mock) -> 402 -> pay -> 200, then stops
+    HP="${HELLO_PORT:-8403}"
+    $PY -m uvicorn examples.hello_paywall:app --host 127.0.0.1 --port "$HP" >.tmp/hello.log 2>&1 &
+    HPID=$!; trap 'kill $HPID 2>/dev/null || true; wait $HPID 2>/dev/null || true' EXIT
+    for i in $(seq 1 40); do curl -sf "http://127.0.0.1:$HP/.well-known/kaspa402" >/dev/null && break; kill -0 $HPID 2>/dev/null || { echo "hello server died, see .tmp/hello.log" >&2; exit 4; }; sleep 0.5; done
+    echo "== raw curl: HTTP/1.1 402"; curl -s -i "http://127.0.0.1:$HP/joke" | sed -n '1p;/^{/p' | cut -c1-240
+    echo "== client: 402 -> pay -> 200"; $PY examples/hello_client.py "http://127.0.0.1:$HP";;
+  multi-provider)  # 2-provider economy: whale-alerts seller (examples/provider_whales.py, kaspa402) + SESAME-K; the agent buys one external alert + one internal brief
+    PP="${PROVIDER_PORT:-8403}"
+    export KASPA_MODE="${KASPA_MODE:-mock}" CYCLE_SECONDS=4 ANCHOR_EVERY=0 LLM="${LLM:-rules}" PROVIDERS="http://127.0.0.1:$PP"
+    if curl -sf "http://127.0.0.1:$PP/.well-known/kaspa402" >/dev/null 2>&1; then echo "provider port $PP busy: set PROVIDER_PORT" >&2; exit 3; fi
+    $PY -m uvicorn examples.provider_whales:app --host 127.0.0.1 --port "$PP" >.tmp/provider.log 2>&1 &
+    PPID_W=$!
+    start_server .tmp/multi.log
+    trap 'kill $PID $PPID_W 2>/dev/null || true; wait $PID $PPID_W 2>/dev/null || true' EXIT
+    for i in $(seq 1 40); do curl -sf "http://127.0.0.1:$PP/.well-known/kaspa402" >/dev/null && break; kill -0 $PPID_W 2>/dev/null || { echo "provider died, see .tmp/provider.log" >&2; exit 4; }; sleep 0.5; done
+    echo "== provider B (whales, port $PP) 402:"; curl -s -i "http://127.0.0.1:$PP/whales" | sed -n '1p;/^{/p' | cut -c1-200
+    echo "== 1. agent buys an EXTERNAL whale alert from provider B"
+    admcurl -s -X POST "http://127.0.0.1:$PORT/api/agent/buy-external" -H 'content-type: application/json' -d "{\"url\":\"http://127.0.0.1:$PP/whales\"}" | $PY -c "
+import sys,json;r=json.load(sys.stdin)
+if 'error' in r: print('FAILED:',r); sys.exit(1)
+p=r['pay'];d=r['data'];print('provider :',p['provider']);print('paid     :',p['sompi']/1e8,'KAS  txid',p['txid'],' unlock',p['unlock_ms'],'ms');print('explorer :',p['url'] or '(mock txid)');print('alerts   :',d['count'],'whale events;',(d['alerts'][0] if d['alerts'] else d['note']))"
+    echo "== 2. agent buys the INTERNAL brief from provider A (SESAME-K)"
+    admcurl -s -X POST "http://127.0.0.1:$PORT/api/demo/killer" | $PY -c "
+import sys,json;r=json.load(sys.stdin)
+if 'error' in r: print('FAILED:',r); sys.exit(1)
+p=r['pay'];print('paid     :',p['sompi']/1e8,'KAS  txid',p['txid']);print('explorer :',p['url'] or '(mock txid)');print('decision :',r['decision']['action'])"
+    echo "done, stopping both servers";;
+  proofs)       # verify pitch/txids-tn10.txt on api-tn10.kaspa.org (1 req/s, read-only) -> pitch/PROOFS.md
+    exec $PY scripts/proofs_verify.py;;
   test) $PY -m pytest -q tests;;
   stop)         # kill only the server (pidfile, else the owner of $PORT): pkill -f can match and kill the calling shell
     PIDF=.tmp/server.pid; P=""

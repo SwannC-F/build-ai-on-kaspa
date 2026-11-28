@@ -31,7 +31,7 @@ def test_features_wallet_menu(client):
     w = client.get("/api/wallet").json()
     assert w["agent_addr"].startswith("kaspatest:") and w["utxo_count"] >= 1 and "priv" not in json.dumps(w).lower()
     m = client.get("/api/x402/menu").json()
-    assert {i["name"] for i in m["items"]} == {"ticker", "orderbook", "volatility", "sentiment", "brief"}
+    assert {i["name"] for i in m["items"]} == {"ticker", "orderbook", "volatility", "sentiment", "brief", "funding"}
 
 
 def test_buy_trackrecord_and_tamper(run):

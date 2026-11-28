@@ -70,6 +70,30 @@ class Agent:
         sk.store.emit("paid_call", info)
         return r2.json(), info
 
+    async def buy_external(self, url, max_price_kas=1.0):
+        """Buy from an external kaspa402 provider (PROVIDERS): 402 -> pay (this agent's wallet) -> 200. Same hourly budget.
+        Mock mode pays with the provider's own mock wallet (separate process); testnet pays from the agent key."""
+        from kaspa402 import Kaspa402Client
+        from urllib.parse import urlsplit
+        base = "{0.scheme}://{0.netloc}".format(urlsplit(url))
+        if self.sk.s.providers and base.rstrip("/") not in self.sk.s.providers:
+            raise RuntimeError("provider not in PROVIDERS")
+        async with self.buy_lock:
+            left = self.sk.s.max_kas_per_hour * SOMPI - self.sk.store.spent_last_hour()
+            c = (Kaspa402Client.mock(base, max_price_kas=max_price_kas) if self.sk.s.mode == "mock"
+                 else Kaspa402Client(self.sk.chain, max_price_kas=min(max_price_kas, left / SOMPI)))
+            async with c:
+                r = await c.get(url)
+                p = c.payments[-1]
+            self.sk.broker.kas_spent += p["sompi"] / SOMPI
+            self.sk.store.add_payment(p["txid"], p["request_id"], "ext:" + urlsplit(url).path, p["sompi"], p["unlock_ms"],
+                                      self.sk.s.mode, True)
+            info = {"name": "ext:" + urlsplit(url).path, "provider": base, "txid": p["txid"], "sompi": p["sompi"],
+                    "request_id": p["request_id"], "pay_ms": p["pay_ms"], "unlock_ms": p["unlock_ms"],
+                    "url": self.sk.s.explorer_tx(p["txid"])}
+            self.sk.store.emit("paid_call", info)
+            return r.json(), info
+
     async def burst(self, n=5, name="orderbook"):
         out = []
         for _ in range(n):

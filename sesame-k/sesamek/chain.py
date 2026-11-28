@@ -199,6 +199,9 @@ def plan_split_batches(input_amount, values, rate, *, max_mass=MAX_STANDARD_MASS
 def _signal_prices(settings) -> set:
     prices = {int(round(v * SOMPI)) for v in {**settings.prices, **settings.v1_prices}.values()}
     prices.add(int(settings.anchor_sompi))
+    if getattr(settings, "price_mode", "static") == "dynamic":     # dynamic brief price needs payable exact UTXOs too
+        from .config import DYN_FRESH_MULT, MIN_TESTNET_PRICE_KAS
+        prices.add(int(round(max(settings.v1_prices["brief"] * DYN_FRESH_MULT, MIN_TESTNET_PRICE_KAS) * SOMPI)))
     return prices
 
 

@@ -21,7 +21,7 @@ def test_testnet_refuses_price_below_floor(var):
 
 def test_testnet_default_prices_ok_and_mock_any_price():
     s = load_settings(env_path="/nonexistent", environ=TN)
-    assert s.v1_prices == {"sentiment": 0.2, "brief": 0.25} and s.prices == {"orderbook": 0.2, "volatility": 0.3}
+    assert s.v1_prices == {"sentiment": 0.2, "brief": 0.25, "funding": 0.3} and s.prices == {"orderbook": 0.2, "volatility": 0.3}
     assert min({**s.prices, **s.v1_prices}.values()) >= MIN_TESTNET_PRICE_KAS
     m = load_settings(env_path="/nonexistent", environ={**ENV, "PRICE_SENTIMENT": "0.01"})
     assert m.v1_prices["sentiment"] == 0.01

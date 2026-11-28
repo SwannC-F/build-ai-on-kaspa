@@ -14,3 +14,15 @@ x402 pay 0.2 KAS (sentiment burst 2/3, stage)  5151dc8ebb76d36830435f7ad5be3a3f4
 x402 pay 0.2 KAS (sentiment burst 3/3, stage)  9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5  https://explorer-tn10.kaspa.org/txs/9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5
 anchor SK1 + merkle root 244c76cd6563193eb1cdf928a8b52cc2e4589c056a488d74650d41a7fb67cb67 (stage)  10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f  https://explorer-tn10.kaspa.org/txs/10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
 # result: decision match=True, track record VALID, tamper demo TAMPERED
+
+# --- L2 token: SKC on Igra Galleon testnet (chain 38836) --- NOT DEPLOYED YET (blocked on gas)
+L2 address (deployer/agent)  0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b  https://explorer.galleon-testnet.igralabs.com/address/0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b
+faucet 0.1 iKAS (Igra faucet, 1 per address per day)  0x2bf890417bc0a18b1916a40c5e6dbec9f0ac98337e75473ceb0c62a013724fe3  https://explorer.galleon-testnet.igralabs.com/tx/0x2bf890417bc0a18b1916a40c5e6dbec9f0ac98337e75473ceb0c62a013724fe3
+# Igra min gas price 2000 gwei: deploy ~511k gas = ~1.03 iKAS; need ~1.5 iKAS total, faucet gives 0.1 max.
+
+# --- kaspa-x402 native (PAYMENT-SIGNATURE, client-signed tx, server broadcast, standard-native, TN10) ---
+x402 native pay 0.2 KAS /signal/orderbook (PAYMENT-SIGNATURE -> 200 + PAYMENT-RESPONSE)  d84172eef8f11c8029646192557a88ae38d134bb03d9c35746af49a7408dc17b  https://explorer-tn10.kaspa.org/txs/d84172eef8f11c8029646192557a88ae38d134bb03d9c35746af49a7408dc17b
+
+# --- multi-provider economy (./run.sh multi-provider, TN10): provider B whale-alerts (kaspa402) + provider A SESAME-K ---
+multi-provider: external whale alert 0.2 KAS (provider B, examples/provider_whales.py)  d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554  https://explorer-tn10.kaspa.org/txs/d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554
+multi-provider: internal brief 0.25 KAS (provider A, /v1/brief)  e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef  https://explorer-tn10.kaspa.org/txs/e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef

@@ -45,8 +45,20 @@ def net_line(net: Optional[dict]) -> str:
     return ("reseau Kaspa: " + " ".join(parts[:2])) if parts else ""
 
 
+W_FUND = 0.05      # optional funding tilt, only when a funding reading is given (contrarian: crowded longs lean bearish)
+
+
+def funding_flag(funding: Optional[dict]) -> Optional[float]:
+    """-1..1 contrarian flag from the perp funding rate (0.1%/8h saturates). None without a usable rate."""
+    r = (funding or {}).get("funding_rate")
+    if not isinstance(r, (int, float)):
+        return None
+    return _clamp(-float(r) / 0.001)
+
+
 def fuse(candles: list[Candle], sentiment: Optional[SentimentScore], chain: Optional[ChainPulse],
-         whales: Optional[list[WhaleEvent]] = None, net: Optional[dict] = None) -> FusedSignal:
+         whales: Optional[list[WhaleEvent]] = None, net: Optional[dict] = None,
+         funding: Optional[dict] = None) -> FusedSignal:
     mom = _momentum([c["c"] for c in candles or []])
     s_conf = float(sentiment.get("confidence", 1.0)) if sentiment else 0.0
     sent = _clamp(float(sentiment["score"]) * s_conf) if sentiment else 0.0
@@ -55,6 +67,9 @@ def fuse(candles: list[Candle], sentiment: Optional[SentimentScore], chain: Opti
     if nf is not None and not whales and not chain:       # no whale/pulse data: the Kaspa network features are the flag
         onc = nf
     score = W_MOM * mom + W_SENT * sent + W_CHAIN * onc
+    ff = funding_flag(funding)
+    if ff is not None:
+        score += W_FUND * ff
     action = "BUY" if score > THRESH else "SELL" if score < -THRESH else "HOLD"
     conf = min(1.0, abs(score) / 0.6)
     if sentiment and s_conf < 0.3:
@@ -64,9 +79,12 @@ def fuse(candles: list[Candle], sentiment: Optional[SentimentScore], chain: Opti
     expl = (" + ".join(parts) + f" = {score:+.3f}; BUY > {THRESH}, SELL < -{THRESH} -> {action}")
     if (nl := net_line(net)):
         expl += " | " + nl
-    return {"action": action, "confidence": round(conf, 4),
-            "components": {"momentum": round(mom, 4), "sentiment": round(sent, 4), "onchain": round(onc, 4)},
-            "explanation": expl}
+    comps = {"momentum": round(mom, 4), "sentiment": round(sent, 4), "onchain": round(onc, 4)}
+    if ff is not None:
+        comps["funding"] = round(ff, 4)
+        expl += (f" | funding({ff:+.2f}, poids {W_FUND}, contrarian): "
+                 + (funding.get("explanation_fr") or f"taux {float(funding['funding_rate']) * 100:+.4f}%"))
+    return {"action": action, "confidence": round(conf, 4), "components": comps, "explanation": expl}
 
 
 def to_decision(sig: FusedSignal) -> dict:
@@ -84,7 +102,7 @@ class FusedStrategy:
 
     def decide(self, candles, position, signals=None):
         sg = signals or {}
-        sig = fuse(candles, sg.get("sentiment"), sg.get("chain"), sg.get("whales"), sg.get("net"))
+        sig = fuse(candles, sg.get("sentiment"), sg.get("chain"), sg.get("whales"), sg.get("net"), sg.get("funding"))
         dec = to_decision(sig)
         q = position.get("qty", 0)
         if dec["action"] == "BUY" and q > 0:

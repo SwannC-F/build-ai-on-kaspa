@@ -201,6 +201,24 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     async def backtest_view():
         return await asyncio.to_thread(sk.collectors.get_backtest)
 
+    @app.get("/api/providers")
+    async def providers_view():
+        return {"providers": s.providers}
+
+    @app.post("/api/agent/buy-external")
+    async def buy_external(request: Request, body: dict):
+        """Buy from an external kaspa402 provider listed in PROVIDERS (e.g. examples/provider_whales.py /whales)."""
+        if (d := admin_denied(request)):
+            return d
+        url = (body or {}).get("url") or ""
+        if not s.providers or not any(url.startswith(p + "/") for p in s.providers):
+            return JSONResponse({"error": "provider_not_allowed", "providers": s.providers}, status_code=400)
+        try:
+            data, info = await sk.agent.buy_external(url)
+        except Exception as e:  # budget, payment rejected, guard
+            return JSONResponse({"error": str(e)[:200]}, status_code=402)
+        return {"data": data, "pay": info}
+
     @app.post("/api/demo/killer")
     async def killer(request: Request):
         """Fresh headline -> agent buys /v1/brief over 402 -> fused signal -> paper rebalance -> explorer link."""
@@ -222,10 +240,14 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     def menu_items():
         items = [{"name": "ticker", "path": "/signal/ticker", "kas": 0, "description": "Prix et tendance (gratuit)"}]
         descr = {"orderbook": "Signal carnet d'ordres", "volatility": "Signal volatilite",
-                 "sentiment": "Sentiment des titres crypto", "brief": "Brief complet: marche, chaine, sentiment, signal fusionne"}
+                 "sentiment": "Sentiment des titres crypto", "brief": "Brief complet: marche, chaine, sentiment, signal fusionne",
+                 "funding": "Funding rate + open interest du perpetuel KAS (Bybit/Binance), explique en francais"}
         for n in srv.PAID_ALL:
-            kas = (s.v1_prices if n in srv.V1 else s.prices)[n]
-            items.append({"name": n, "path": srv.route(n), "kas": kas, "description": descr[n]})
+            pi = srv.price_info(s, n, sk.collectors)
+            it = {"name": n, "path": srv.route(n), "kas": pi["kas"], "description": descr[n]}
+            if pi["mode"] == "dynamic":
+                it.update(price_mode="dynamic", base_kas=pi["base_kas"], fresh=pi["fresh"])
+            items.append(it)
         return items
 
     async def price_now():

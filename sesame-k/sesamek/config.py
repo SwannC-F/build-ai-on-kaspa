@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOMPI = 100_000_000
 MIN_TESTNET_PRICE_KAS = 0.15   # KIP-9 storage mass floor (research/TESTNET_FINDINGS.md)
+DYN_FRESH_S = 600              # PRICE_MODE=dynamic: a headline younger than this makes the brief worth more
+DYN_FRESH_MULT = 1.2           # ... +20%
 
 
 def parse_env_value(raw: str) -> str:
@@ -60,7 +62,9 @@ class Settings:
     agent_addr: str = "kaspatest:qmockagent0000000000000000000000000000000000000000000000agent"
     server_addr: str = "kaspatest:qmockserver00000000000000000000000000000000000000000000server"
     prices: dict = field(default_factory=lambda: {"orderbook": 0.2, "volatility": 0.3})
-    v1_prices: dict = field(default_factory=lambda: {"sentiment": 0.2, "brief": 0.25})
+    v1_prices: dict = field(default_factory=lambda: {"sentiment": 0.2, "brief": 0.25, "funding": 0.3})
+    providers: list = field(default_factory=list)   # PROVIDERS=http://127.0.0.1:8403,... external kaspa402 sellers the agent may buy from
+    price_mode: str = "static"              # static | dynamic (brief price +20% while the freshest headline is < 10 min old)
     strategy: str = "ma_cross"              # ma_cross | fused (agent cycle strategy)
     collect: bool = True                    # background collectors inside the server process
     collect_scale: float = 1.0              # multiplies collector intervals (tests/demo)
@@ -129,7 +133,12 @@ def load_settings(env_path=None, environ=None) -> Settings:
     guard_address(s.agent_addr)
     guard_address(s.server_addr)
     s.prices = {"orderbook": float(g("PRICE_ORDERBOOK", 0.2)), "volatility": float(g("PRICE_VOLATILITY", 0.3))}
-    s.v1_prices = {"sentiment": float(g("PRICE_SENTIMENT", 0.2)), "brief": float(g("PRICE_BRIEF", 0.25))}
+    s.v1_prices = {"sentiment": float(g("PRICE_SENTIMENT", 0.2)), "brief": float(g("PRICE_BRIEF", 0.25)),
+                   "funding": float(g("PRICE_FUNDING", 0.3))}
+    s.providers = [u.strip().rstrip("/") for u in g("PROVIDERS", "").split(",") if u.strip()]
+    s.price_mode = g("PRICE_MODE", "static").lower()
+    if s.price_mode not in ("static", "dynamic"):
+        raise NetworkGuardError("PRICE_MODE must be static or dynamic")
     if s.mode == "testnet":
         low = {n: p for n, p in {**s.prices, **s.v1_prices}.items() if p < MIN_TESTNET_PRICE_KAS}
         if low:

@@ -88,3 +88,16 @@ Actu Kaspa fraîche → l'agent demande `/v1/brief` → **402 : 0,25 KAS** → p
 ## Questions encore ouvertes (à demander aux orgas)
 - Heure limite de rendu, format attendu (repo ? vidéo ?), critères du jury.
 - Le code écrit avant aujourd'hui est-il autorisé ? Par prudence, SESAME (notre bot existant) est présenté comme une passerelle optionnelle.
+
+## Assets pitch (28/11, étape pitch)
+Tous dans `sesame-k/pitch/` :
+| Fichier | Rôle |
+|---|---|
+| `SESAME-K-Pitch-v2.pptx` | Deck v2 : 8 slides 16:9, notes FR chronométrées 3:00 (slides 1-5 et 8 = visuels 01-06, slides 6-7 construites en texte/formes) |
+| `SESAME-K-Pitch-v2.pdf` | Export PDF du deck v2 (LibreOffice) |
+| `build_deck_v2.py` | Script de génération (`.venv/bin/python pitch/build_deck_v2.py`, python-pptx) |
+| `CUE-CARDS-FR.md` | Quoi dire et cliquer, seconde par seconde, commandes `stage`, `stage-replay`, `site`, `hello` |
+| `DEMO-CHECKLIST.md` | Checklist T-30 min + arbre de décision Plan B |
+| `VIDEO-PLAN-B.md` | Script vidéo 60 s plan par plan + commande d'enregistrement GNOME Wayland (non enregistrée) |
+Existants (équipier) : `01-06 *.jpg`, `deck.html`, `SESAME-K-Pitch-Deck.pptx/.pdf`, `SESAME-K-OnePager-Jury.pdf`, `JURY-MASTER-PACK-FR.md`, `JURY-QA-AND-SCORING.md`, `DEMO-RUNBOOK-AND-PLAN-B.md`, `txids-tn10.txt`, `stage-run-1212.log`.
+Honnêteté : kaspa402 testé hors ligne seulement ; jeton L2 et covenants Toccata = feuille de route (section L2 de `txids-tn10.txt` : « NOT DEPLOYED YET »).
