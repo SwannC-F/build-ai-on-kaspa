@@ -1,0 +1,16 @@
+{
+  "name": "build-ai-on-kaspa",
+  "version": "1.0.0",
+  "description": "Build AI on Kaspa hackathon (GDG EPITA, 28/11/2026)",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "kaspa-wasm": "file:../kaspa-js-sdk/kaspa-wasm32-sdk/nodejs/kaspa"
+  }
+}
