@@ -108,7 +108,8 @@ def init_env(root: Path = ROOT) -> int:
         return 2
     values = {"KASPA_MODE": "testnet", "KASPA_NETWORK": "testnet-10", "KASPA_PRIVKEY": agent_pk,
               "KASPA_ADDRESS": agent_addr, "SERVER_ADDR": server_addr, "SERVER_PRIVKEY": server_pk,
-              "ADMIN_TOKEN": secrets.token_urlsafe(24)}
+              "ADMIN_TOKEN": secrets.token_urlsafe(24),
+              "DEMO_TRUST_LOOPBACK": "1"}
     fd = os.open(env_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)      # created 600, never world-readable
     with os.fdopen(fd, "w") as fh:
         fh.write(render_env(example.read_text(), values))

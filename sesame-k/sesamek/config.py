@@ -90,6 +90,7 @@ class Settings:
     admin_token: str = field(default="", repr=False)   # SECRET: X-Admin-Token for /api/agent/*, /api/anchor, /api/demo/*
     demo_cooldown_s: float = 3.0
     mock_loopback_open: bool = False        # MOCK_LOOPBACK_OPEN=1 (./run.sh site): mock mode + loopback client skips the admin token
+    demo_trust_loopback: bool = False       # DEMO_TRUST_LOOPBACK=1 (demo laptop): testnet + same-machine browser skips the token (budget/vault still apply)
     rl_challenge_per_min: int = 120         # 402 issuance per client
     rl_verify_per_min: int = 30             # payment verification attempts per client
     # --- chain hardening (KASPA_DEEP_ANALYSIS section 4). Real-network behaviour is UNTESTED until TN10 is funded.
@@ -172,6 +173,7 @@ def load_settings(env_path=None, environ=None) -> Settings:
     s.base_url = g("BASE_URL", f"http://127.0.0.1:{s.port}")
     s.admin_token = g("ADMIN_TOKEN", "")
     s.mock_loopback_open = g("MOCK_LOOPBACK_OPEN", "0").lower() in ("1", "true", "yes", "on")
+    s.demo_trust_loopback = g("DEMO_TRUST_LOOPBACK", "0").lower() in ("1", "true", "yes", "on")
     s.demo_cooldown_s = float(g("DEMO_COOLDOWN_S", 3 if s.mode == "mock" else 15))
     s.rl_challenge_per_min = int(g("RL_CHALLENGE_PER_MIN", 120))
     s.rl_verify_per_min = int(g("RL_VERIFY_PER_MIN", 30))

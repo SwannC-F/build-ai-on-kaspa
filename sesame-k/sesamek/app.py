@@ -35,6 +35,24 @@ SITE_MEDIA = {"SESAME-K-explainer-20s.webm": ("SESAME-K-explainer-20s.webm", "vi
               "explainer-storyboard.png": ("explainer-storyboard.png", "image/png"),
               **{f"s-{i}.png": (f"v3-render/s-{i}.png", "image/png") for i in range(1, N_SLIDES + 1)}}
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+def _same_machine_browser(request) -> bool:
+    """True only for a request from this machine, addressed to a loopback host name, not proxied and not
+    cross-site (blocks DNS rebinding: Host must be localhost/127.0.0.1/[::1]; Origin, if sent, must match)."""
+    if not (request.client and request.client.host in LOOPBACK):
+        return False
+    if any(h in request.headers for h in ("x-forwarded-for", "forwarded", "x-real-ip")):
+        return False
+    host = request.headers.get("host", "").rsplit(":", 1)[0].strip("[]").lower()
+    if host not in LOOPBACK and host != "::1":
+        return False
+    origin = request.headers.get("origin")
+    if origin:
+        o = origin.split("://", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0].strip("[]").lower()
+        if o not in LOOPBACK and o != "::1":
+            return False
+    return True
 DAA_MOCK_START = 604_396_941                           # fixture DAA, advanced at the nominal 10 blocks/s in mock mode
 T_START = time.time()
 FAUCET_URL = "https://faucet-tn10.kaspanet.io/"      # to confirm
@@ -117,6 +135,8 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
         if (s.mock_loopback_open and s.mode == "mock" and request.client and request.client.host in LOOPBACK
                 and not any(h in request.headers for h in ("x-forwarded-for", "forwarded", "x-real-ip"))):
             return None      # local mock site: nothing real is spent, so the jury does not need to paste a token
+        if getattr(s, "demo_trust_loopback", False) and _same_machine_browser(request):
+            return None      # demo laptop: browser on the same machine (testnet; hourly budget + vault mandate still enforced)
         if s.admin_token:
             if not secrets.compare_digest(request.headers.get("x-admin-token", ""), s.admin_token):
                 return JSONResponse({"error": "admin_token_required"}, status_code=401)
