@@ -18,7 +18,7 @@ from .config import SOMPI, load_settings
 from .intel.collectors import Collectors
 from .intel.fusion import FusedStrategy
 from .llm import LLM
-from .market import Market
+from .market import Market, synthetic_candles
 from .paper import PaperBroker
 from .ratelimit import RateLimiter
 from .store import Store
@@ -71,14 +71,50 @@ class CollectorMarket:
         return self.col.candles(), "mock-fixture"
 
 
+class SWCache:
+    """Stale-while-revalidate cache, single-flight: ONE background refresh at a time, never blocks on a slow network.
+    peek() returns the last known value immediately (None while cold) and kicks a refresh if older than ttl."""
+    def __init__(self, fn, ttl=12.0):
+        self.fn, self.ttl = fn, ttl
+        self.value, self.ts, self.task, self.calls = None, 0.0, None, 0
+
+    @property
+    def fresh(self):
+        return self.ts > 0 and time.monotonic() - self.ts < self.ttl
+
+    def kick(self):
+        if self.task is None or self.task.done():
+            self.task = asyncio.ensure_future(self._run())
+        return self.task
+
+    async def _run(self):
+        self.calls += 1
+        try:
+            self.value, self.ts = await self.fn(), time.monotonic()
+        except Exception:  # noqa: BLE001  (keep the last good value; next kick retries)
+            pass
+
+    async def peek(self, wait=0.0):
+        """(value, stale). Cold start: wait at most `wait` s for the first value, then (None, True)."""
+        if not self.fresh:
+            new = self.task is None or self.task.done()
+            t = self.kick()
+            if new and self.ts == 0 and wait > 0:      # only the call that starts the first refresh waits (briefly)
+                await asyncio.wait({t}, timeout=wait)
+        return self.value, not self.fresh
+
+
 class SK:
     """Shared state."""
     def __init__(self, s, chain=None, market=None):
         self.s = s
         self.chain = chain or make_chain(s)
+        self.bal_cache = SWCache(lambda: self.chain.balance(), 12.0)      # polled endpoints never wait on the REST host
+        self.utxo_cache = SWCache(lambda: self.chain.utxo_list(50), 12.0)
         self.store = Store(s.db_path)
         self.collectors = Collectors(s.symbol, mock=(s.mode == "mock"), scale=s.collect_scale)
         self.market = market or (CollectorMarket(self.collectors) if s.mode == "mock" else Market(s.symbol, s.market))
+        self.mkt_cache = SWCache(lambda: self.market.candles(), 5.0)
         self.llm = LLM(s)
         self.broker = PaperBroker()
         self.strategy = FusedStrategy() if s.strategy == "fused" else MACross()
@@ -160,11 +196,13 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
 
     @app.get("/api/state")
     async def state():
-        bal = await sk.chain.balance()
-        candles, src = await sk.market.candles()
+        bal, stale = await sk.bal_cache.peek(wait=0.3)       # never blocks on the network: last known balance
+        mc, _ = await sk.mkt_cache.peek(wait=0.3)
+        candles, src = mc if mc else (synthetic_candles(s.symbol), "synthetic")   # cold + slow feed: offline candles
+        stale = stale or not mc
         price = candles[-1]["c"]
-        return {"mode": "real" if s.mode == "testnet" else "mock", "network": "kaspa-testnet-10",
-                "agent_addr": s.agent_addr, "server_addr": s.server_addr, "balance_kas": bal / SOMPI,
+        return {"stale": stale, "mode": "real" if s.mode == "testnet" else "mock", "network": "kaspa-testnet-10",
+                "agent_addr": s.agent_addr, "server_addr": s.server_addr, "balance_kas": None if bal is None else bal / SOMPI,
                 "spent_kas": sk.broker.kas_spent, "spent_hour_kas": sk.store.spent_last_hour() / SOMPI,
                 "prices": s.prices, "price": price, "market_source": src, "auto": bool(sk.agent and sk.agent.auto),
                 "llm_provider": sk.llm.last_provider, "pnl": sk.broker.snapshot(price, price),
@@ -331,10 +369,11 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     @app.get("/api/wallet")
     async def wallet():
         """PUBLIC wallet data only: addresses, balances, UTXOs. Never a key."""
-        bal = await sk.chain.balance()
-        utxos = await sk.chain.utxo_list(50)
-        return {"mock": s.mode != "testnet", "network": "kaspa-testnet-10", "agent_addr": s.agent_addr,
-                "server_addr": s.server_addr, "balance_kas": bal / SOMPI, "server_balance_kas": None,
+        bal, st1 = await sk.bal_cache.peek(wait=1.5)
+        utxos, st2 = await sk.utxo_cache.peek(wait=1.5)
+        utxos = utxos or []
+        return {"stale": st1 or st2, "mock": s.mode != "testnet", "network": "kaspa-testnet-10", "agent_addr": s.agent_addr,
+                "server_addr": s.server_addr, "balance_kas": None if bal is None else bal / SOMPI, "server_balance_kas": None,
                 "agent_addr_fictive": is_mock_addr(s.agent_addr), "server_addr_fictive": is_mock_addr(s.server_addr),
                 "utxo_count": len(utxos), "utxos": utxos, "faucet_url": FAUCET_URL, "faucet_url_status": "to-confirm"}
 

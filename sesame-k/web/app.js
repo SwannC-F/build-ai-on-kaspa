@@ -283,7 +283,12 @@ $("aDec").addEventListener("click", async e => {
     v.match ? '<b class="ok">MATCH</b>' : `<b class="bad">PAS DE MATCH</b> <span class="mut small">${esc(v.reason || "")}</span>`;
 });
 const vaultTag = d => d.vault?.policy_hash ? `<span class="small" title="empreinte du mandat Vault sous lequel cette décision a été prise">mandat <code>${esc(short(d.vault.policy_hash))}</code>${d.econ?.vault_why ? ` · <b class="bad">${esc(d.econ.vault_why)}</b>` : ""}</span> ` : "";
+let agentBusy = false;     // never overlap polls: skip while a fetch is in flight
 async function loadAgent() {
+  if (agentBusy) return; agentBusy = true;
+  try { await loadAgentInner(); } finally { agentBusy = false; }
+}
+async function loadAgentInner() {
   const [s, i] = await Promise.all([api("/api/state"), api("/api/integrations")]);
   if (s.ok) { AUTO = !!s.data.auto; paintAuto();
     const n = (s.data.decisions || []).length, ps = s.data.pnl || {};
