@@ -113,6 +113,7 @@ def _root(sandbox):
     (sandbox / "web" / "vendor" / "kaspa").mkdir(parents=True)
     for f in ("kaspa_bg.wasm", "kaspa.js"):
         (sandbox / "web" / "vendor" / "kaspa" / f).write_text("x")
+    m.port_free = lambda *a, **k: True   # machine-independent: a demo server may be running on 8402
     return m
 
 
