@@ -1,0 +1,1 @@
+{"dataset":"KAS whale transfers, testnet-10 sample","generated":"2026-11-28","rows":[{"amount_kas":250000,"direction":"exchange_inflow"},{"amount_kas":180000,"direction":"exchange_outflow"},{"amount_kas":95000,"direction":"wallet_to_wallet"}]}
