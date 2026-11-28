@@ -106,6 +106,8 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
     if agent_client is not None:           # tests using TestClient without lifespan
         sk.agent = Agent(sk, agent_client)
     app.include_router(srv.router)
+    from . import explorer as _explorer          # local read-only block explorer (/api/explorer/*)
+    app.include_router(_explorer.router)
 
     def admin_denied(request: Request):
         """State-changing / spending endpoints. X-Admin-Token (env ADMIN_TOKEN) is enforced whenever set, and is
