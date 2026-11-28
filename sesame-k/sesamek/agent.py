@@ -6,6 +6,7 @@ import time
 
 from . import anchor as A
 from . import econ
+from . import vault as V
 from . import market as M
 from .config import SOMPI, guard_address
 from .intel import fusion
@@ -30,6 +31,7 @@ class Agent:
         self.n = 0
         self.last_buy = {}                  # signal name -> time of the last purchase (redundancy check of the econ gate)
         self.lock = asyncio.Lock()
+        self.vault = V.from_env()           # Vault mandate guard (None unless VAULT_STATE is set); enforced in the buy path itself
         self.buy_lock = asyncio.Lock()      # serializes budget check -> pay -> verify so concurrent buys cannot overspend
 
     async def buy(self, name):
@@ -48,6 +50,8 @@ class Agent:
         acc = r.json()["accepts"][0]
         guard_address(acc["payTo"])
         sompi = int(acc["maxAmountRequired"])
+        if self.vault:
+            self.vault.require(name, sompi, "self")      # Vault: mandate checked before any payment (no LLM can skip this)
         budget = sk.s.max_kas_per_hour * SOMPI - sk.store.spent_last_hour()
         if sompi > budget:
             raise RuntimeError("budget exhausted")
@@ -68,6 +72,8 @@ class Agent:
         except (TypeError, ValueError):
             pass
         self.sk.broker.kas_spent += sompi / SOMPI
+        if self.vault:
+            self.vault.record(name, sompi, txid, "self")
         info = {"name": name, "txid": txid, "request_id": acc["extra"]["request_id"], "sompi": sompi, "payTo": acc["payTo"], "challenge_ms": int((t_402 - t0) * 1000), "pay_ms": int((t_pay - t_402) * 1000),
                 "total_ms": total_ms, "unlock_ms": unlock_ms, "url": sk.s.explorer_tx(txid)}
         sk.store.emit("paid_call", info)
@@ -81,6 +87,9 @@ class Agent:
         base = "{0.scheme}://{0.netloc}".format(urlsplit(url))
         if self.sk.s.providers and base.rstrip("/") not in self.sk.s.providers:
             raise RuntimeError("provider not in PROVIDERS")
+        if self.vault:
+            self.vault.require("ext", 0, base)           # whitelist / revoked / expired now; the price cap is applied below
+            max_price_kas = min(max_price_kas, self.vault.cap_sompi(base) / SOMPI)
         async with self.buy_lock:
             left = self.sk.s.max_kas_per_hour * SOMPI - self.sk.store.spent_last_hour()
             c = (Kaspa402Client.mock(base, max_price_kas=max_price_kas) if self.sk.s.mode == "mock"
@@ -89,6 +98,8 @@ class Agent:
                 r = await c.get(url)
                 p = c.payments[-1]
             self.sk.broker.kas_spent += p["sompi"] / SOMPI
+            if self.vault:
+                self.vault.record("ext:" + urlsplit(url).path, p["sompi"], p["txid"], base)
             self.sk.store.add_payment(p["txid"], p["request_id"], "ext:" + urlsplit(url).path, p["sompi"], p["unlock_ms"],
                                       self.sk.s.mode, True)
             info = {"name": "ext:" + urlsplit(url).path, "provider": base, "txid": p["txid"], "sompi": p["sompi"],
@@ -107,10 +118,16 @@ class Agent:
         pos = sk.broker.position()
         price = tk.get("price") if tk else candles[-1]["c"]
         notional = econ.notional_kas(pos, price, getattr(sk.strategy, "size", 0.25))
-        return econ.evaluate(name, srv_price_kas(s, name, getattr(sk, "collectors", None)), vol=vol,
+        g = econ.evaluate(name, srv_price_kas(s, name, getattr(sk, "collectors", None)), vol=vol,
                              conf=econ.confidence_prior(tk), notional=notional, budget_left_kas=left,
                              age_s=None if last is None else now - last, fee_kas=s.econ_fee_kas, margin=s.econ_margin,
                              redundant_min=s.econ_redundant_min, flat_vol=s.econ_flat_vol, fresh_news=fresh_news)
+        if self.vault:                      # Vault mandate: a violation overrides to SKIP, with the policy hash it ran under
+            v = self.vault.check(name, int(round(srv_price_kas(s, name, getattr(sk, "collectors", None)) * SOMPI)), "self")
+            g["vault_policy_hash"] = v["policy_hash"]
+            if not v["ok"]:
+                g.update(decision="SKIP", reason_code=V.REASON, message=v["message"], vault_why=v["why"])
+        return g
 
     def _log_gate(self, g):
         self.sk.store.emit("econ", {k: g[k] for k in ("signal", "decision", "reason_code", "ev_kas", "cost_kas", "message")})
@@ -224,6 +241,8 @@ class Agent:
                         "features": dec["features"], "signals_bought": bought,
                         "llm": {"choose_provider": prov, "choose_reason": why, "explain_provider": eprov,
                                 "explanation": expl}}
+            if self.vault:                      # the mandate this decision ran under (hashed, anchored)
+                decision["vault"] = self.vault.stamp()
             if econ_block is not None:          # part of the hashed decision: a SKIP is anchored like a BUY
                 decision["econ"] = econ_block
             h = A.decision_hash(decision)

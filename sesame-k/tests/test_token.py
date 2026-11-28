@@ -77,3 +77,79 @@ def test_verify_request_build():
 
 def test_new_flags():
     assert D.parse_args(["--verify"]).verify and T.parse_args(["--provenance"]).provenance
+
+
+# ---------- receipt wait + resume (fake w3, no network) ----------
+class _Fn:
+    def build_transaction(self, d):
+        return dict(d)
+
+
+class _Acct:
+    address = "0x" + "11" * 20
+
+    def sign_transaction(self, tx):
+        class S:
+            raw_transaction = b"raw"
+        return S()
+
+
+class _Eth:
+    def __init__(self, status=1, est_fail=2):
+        self.status, self.est_fail, self.calls = status, est_fail, []
+        self.gas_price = 1
+
+    def get_transaction_count(self, addr, block=None):
+        return 7
+
+    def estimate_gas(self, tx):
+        self.calls.append("estimate")
+        if self.est_fail > 0:
+            self.est_fail -= 1
+            raise RuntimeError("execution reverted: balance")
+        return 100
+
+    def send_raw_transaction(self, raw):
+        self.calls.append("send")
+        class H(bytes):
+            def hex(self):
+                return "ab" * 32
+        return H(b"x")
+
+    def wait_for_transaction_receipt(self, h, timeout):
+        self.calls.append(f"wait{timeout}")
+        class R:
+            pass
+        r = R(); r.status = self.status
+        return r
+
+
+class _W3:
+    def __init__(self, **kw):
+        self.eth = _Eth(**kw)
+
+
+def test_send_waits_for_receipt_and_retries_estimate():
+    w = _W3(est_fail=2)
+    assert T.send(w, _Acct(), _Fn(), sleep=0) == "ab" * 32
+    assert w.eth.calls == ["estimate"] * 3 + ["send", "wait120"]
+
+
+def test_send_raises_on_reverted_receipt():
+    import pytest
+    with pytest.raises(RuntimeError):
+        T.send(_W3(status=0, est_fail=0), _Acct(), _Fn(), sleep=0)
+
+
+def test_resume_arg_and_already_minted():
+    assert D.parse_args(["--resume", "0xabc"]).resume == "0xabc"
+    class Call:
+        def __init__(self, v): self.v = v
+        def call(self): return self.v
+    class F:
+        def __init__(self, bal, sup): self.b, self.s = bal, sup
+        def balanceOf(self, o): return Call(self.b)
+        def totalSupply(self): return Call(self.s)
+    class Ct:
+        def __init__(self, *a): self.functions = F(*a)
+    assert D.already_minted(Ct(5, 5), "0x1") and not D.already_minted(Ct(0, 0), "0x1")

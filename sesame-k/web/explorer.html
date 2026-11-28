@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SESAME-K - Explorateur local</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>SESAME-K <span class="mut">Explorateur</span></h1>
+  <span class="badge net">testnet-10 uniquement</span>
+  <span class="badge paper">lecture seule</span>
+  <span id="xDaa" class="badge real">DAA ...</span>
+  <a class="tx" href="/site/" style="margin-left:auto">&larr; Retour au site</a>
+</header>
+
+<section class="card" id="xSearchCard">
+  <h2>Rechercher</h2>
+  <form id="xForm" class="row wrap" autocomplete="off">
+    <input id="xQ" type="text" spellcheck="false" placeholder="txid (64 hex) ou adresse kaspatest:..." aria-label="txid ou adresse">
+    <button type="submit">Chercher</button>
+  </form>
+  <p id="xMsg" class="small mut">Collez un identifiant de transaction ou une adresse testnet. Les donn&eacute;es viennent du n&oelig;ud public api-tn10, lues par notre serveur local.</p>
+</section>
+
+<section id="xView" class="card" hidden></section>
+
+<section class="card" id="xProofsCard">
+  <h2>Nos preuves on-chain</h2>
+  <div id="xProofs"><p class="mut">Chargement...</p></div>
+</section>
+
+<footer class="small mut">
+  Explorateur local de d&eacute;monstration. Lien public d'appoint :
+  <a class="tx" href="https://explorer-tn10.kaspa.org/" target="_blank" rel="noopener noreferrer">explorer-tn10.kaspa.org</a> (lien public, non v&eacute;rifi&eacute;).
+</footer>
+<script src="explorer.js"></script>
+</body>
+</html>

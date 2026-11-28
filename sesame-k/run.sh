@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | frugal | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-live | adk-web | test | stop | clean
+# SESAME-K runner. Usage: ./run.sh setup | init-env | preflight | warmup | demo-day | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | frugal | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-live | adk-web | test | stop | clean
 set -euo pipefail
 cd "$(dirname "$0")"
 export TMPDIR="$PWD/.tmp"; mkdir -p "$TMPDIR"
 PY=.venv/bin/python
+PYL=$PY; [ -x "$PY" ] || PYL=python3   # init-env/preflight also work before setup (preflight then reports what is missing)
 PORT="${PORT:-8402}"
 HOST="${HOST:-127.0.0.1}"
 # the server reads ADMIN_TOKEN from .env; read it the same way (never echoed) so the curl helpers can authenticate
@@ -23,13 +24,56 @@ start_server() {  # $1 = log file; env already set by caller. Fails fast if the 
   done
   echo "server not ready after 30 s, see $1" >&2; exit 4
 }
+# Vault: the agent enforces the human mandate as soon as data/vault.json exists (site, demo-day, run-server). VAULT_STATE= (empty) disables it.
+vault_env() { if [ -z "${VAULT_STATE+x}" ] && [ -s "$PWD/data/vault.json" ]; then export VAULT_STATE="$PWD/data/vault.json"; echo "vault: mandat applique ($VAULT_STATE)" >&2; fi; }
 cmd="${1:-help}"
 case "$cmd" in
-  setup)
-    [ -d .venv ] || python3 -m venv .venv
-    .venv/bin/pip install -q --no-cache-dir -r requirements.txt
-    echo "setup ok (kaspa SDK only needed for KASPA_MODE=testnet; keys: see .env.example)";;
+  setup)        # fresh Ubuntu laptop: venv + everything the site and the demo need (google-adk stays optional: requirements-adk.txt)
+    command -v python3 >/dev/null || { echo "python3 absent : sudo apt install -y python3 python3-venv python3-pip curl" >&2; exit 2; }
+    python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)' || { echo "Python >= 3.10 requis" >&2; exit 2; }
+    if [ ! -x .venv/bin/python ]; then
+      rm -rf .venv
+      python3 -m venv .venv || { echo "venv impossible : sudo apt install -y python3-venv python3-pip" >&2; exit 2; }
+    fi
+    .venv/bin/pip install -q ${PIP_OPTS:---no-cache-dir} -r requirements.txt
+    .venv/bin/python -c "import kaspa, fastapi, uvicorn, httpx, mcp" || { echo "setup incomplet : une dependance ne s'importe pas" >&2; exit 2; }
+    command -v curl >/dev/null || echo "!! curl absent (utilise par demo-day/stage) : sudo apt install -y curl" >&2
+    echo "setup ok (kaspa, fastapi, uvicorn, httpx, mcp). Suite : ./run.sh init-env";;
+  init-env)     # fresh testnet-10 keys + .env (chmod 600, never overwrites). Prints only the public agent address.
+    exec "$PYL" scripts/laptop.py init-env;;
+  preflight)    # T-30 checklist (green/red lines in French, non-zero exit on blockers)
+    exec "$PYL" scripts/laptop.py preflight;;
+  warmup)       # testnet: one agent step + one anchor, wait for indexation, verify track record VALID (< 1 KAS)
+    exec "$PYL" scripts/laptop.py warmup;;
+  token-copy)   # copy the admin token to the clipboard (never printed)
+    exec "$PYL" scripts/laptop.py token-copy;;
+  demo-day)     # preflight -> site on testnet (LLM=rules unless a Gemini key, ECON_MARGIN=0) -> browser tabs -> stage clicks. Ctrl-C stops.
+    "$PYL" scripts/laptop.py preflight || { echo "demo-day annule : corrige les points rouges (ou Plan B : ./run.sh stage-replay)" >&2; exit 1; }
+    GEM=""; grep -Eq '^GEMINI_API_KEY=.+' .env 2>/dev/null && GEM=1
+    export KASPA_MODE=testnet ECON_MARGIN=0 ANCHOR_EVERY=0 LLM="${LLM:-$([ -n "$GEM" ] && echo auto || echo rules)}"
+    vault_env
+    start_server .tmp/demo-day.log
+    trap 'echo; echo "arret du serveur..."; kill $PID 2>/dev/null || true; wait $PID 2>/dev/null || true; exit 0' INT TERM
+    URL="http://127.0.0.1:$PORT/site/"
+    PDF="$PWD/pitch/SESAME-K-Pitch-v3.pdf"
+    if command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$URL" >/dev/null 2>&1 || true; sleep 1; xdg-open "$PDF" >/dev/null 2>&1 || true
+    else echo "xdg-open absent : ouvre $URL et $PDF a la main"; fi
+    "$PYL" scripts/laptop.py token-copy || echo "(pas de xclip/wl-copy : sudo apt install -y xclip ; sinon le jeton est la ligne ADMIN_TOKEN= de .env, a copier HORS ecran partage)"
+    cat <<EOM
+
+=== SESAME-K en ligne (testnet-10 REEL, LLM=$LLM, ECON_MARGIN=0) : $URL ===
+Jeton admin : colle-le DES MAINTENANT dans le champ "jeton admin" du site (Ctrl+V), avant la scene.
+Les 3 clics sur scene :
+  1. onglet "Réseau Kaspa"   -> le WASM lit le reseau en direct
+  2. onglet "Agent IA"       -> "Démo killer (brief 0,25 KAS)" (~10 s, ouvrir le txid)
+  3. onglet "Track record"   -> VALID, puis "Démo de falsification" -> TAMPERED
+Plan B (autre terminal, apres Ctrl-C ici) : ./run.sh stage-replay   + video pitch/SESAME-K-explainer-20s.webm
+Ctrl-C ici = arret propre du serveur.
+EOM
+    wait $PID || true;;
   run-server)   # KASPA_MODE=mock (default) or testnet
+    vault_env
     echo $$ > .tmp/server.pid
     exec $PY -m uvicorn sesamek.app:app --host "$HOST" --port "$PORT";;
   run-agent)    # start auto loop on a running server
@@ -72,6 +116,7 @@ print('explain  :',d['llm']['explanation'][:200])"
   site)         # local website: server in the foreground, Ctrl-C stops it (KASPA_MODE=mock by default via .env)
     export MOCK_LOOPBACK_OPEN="${MOCK_LOOPBACK_OPEN:-1}"   # mock + loopback: no admin token to paste (ignored in testnet mode)
     export LLM="${LLM:-rules}"        # local Ollama is too slow here; override with LLM=auto|ollama|gemini
+    vault_env
     echo "SESAME-K site: http://$HOST:$PORT/site/   (dashboard: http://$HOST:$PORT/)"
     echo $$ > .tmp/server.pid
     exec $PY -m uvicorn sesamek.app:app --host "$HOST" --port "$PORT";;

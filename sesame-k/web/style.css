@@ -49,3 +49,45 @@ footer{margin-top:24px;text-align:center}
 .banner{background:#3a2c10;color:#ffd9a0;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12.5px}.banner.warnb{background:#4a1f1f;color:#ffc9c9}
 .rcard{background:#101733;border-radius:10px;padding:10px;font-family:system-ui,sans-serif;font-size:13.5px;white-space:normal}.rcard h4{margin:0 0 6px}.rcard p{margin:4px 0}
 .out details{margin-top:8px}
+
+.media .vid{width:100%;border-radius:10px;background:#000;display:block;aspect-ratio:16/9}
+.carousel{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.carousel .stage{position:absolute;inset:0}
+.carousel img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .5s}
+.carousel img.on{opacity:1}
+.carousel .nav{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;padding:0;font-size:22px;line-height:1;background:#0b1020b0;color:var(--fg)}
+.carousel .prev{left:8px}.carousel .next{right:8px}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.dots button{width:12px;height:12px;border-radius:50%;padding:0;background:#2a3566}.dots button.on{background:var(--acc);transform:scale(1.25)}
+.arch{width:100%;height:auto;max-height:170px}
+.arch .abox rect{fill:#0f1530;stroke:#2a3a7a;stroke-width:2}.arch .abox.pay rect{stroke:#2dd4bf}.arch .abox.kas rect{stroke:#fbbf24;animation:kaspulse 2.4s infinite}
+.arch text{fill:var(--fg);font:700 20px system-ui,sans-serif;text-anchor:middle}.arch .sub{font-weight:400;font-size:14px;fill:var(--mut)}.arch .lbl{font:12px system-ui;fill:var(--mut)}
+.arch .aline{stroke:url(#agL);stroke-width:3;fill:none;stroke-dasharray:6 6}
+.arch .d1{fill:#49b6ff}.arch .d2{fill:#2dd4bf}.arch .d3{fill:#fbbf24}
+@keyframes kaspulse{50%{stroke-width:5;stroke:#fde68a}}
+.dagstage{position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#10204a 0%,#070b1a 70%);border:1px solid var(--line)}
+#dagCanvas{display:block;width:100%;height:min(62vh,560px);min-height:320px;cursor:grab;touch-action:none;outline:none}
+#dagCanvas:active{cursor:grabbing}#dagCanvas:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
+.daghud{position:absolute;left:12px;top:10px;pointer-events:none;font-size:13px;text-shadow:0 1px 3px #000}
+.daghud .hudbig{font-size:22px;font-weight:800;color:#bfe3ff;font-family:ui-monospace,monospace}.daghud b{font-family:ui-monospace,monospace}
+.daglegend{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);pointer-events:none}
+.lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}.lg.blk{background:#5caaff;box-shadow:0 0 6px #5caaff}.lg.pay{background:#2dd4bf;box-shadow:0 0 6px #2dd4bf}.lg.anc{background:#fbbf24;border-radius:2px;box-shadow:0 0 6px #fbbf24}
+.daginfo{position:absolute;right:10px;top:10px;max-width:min(380px,90%);background:#0b1020e6;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px}
+.daginfo[hidden]{display:none}
+.media{margin-top:12px}
+
+nav#tabs a.navlink{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--line);color:var(--acc);text-decoration:none;font-weight:700;font-size:13px}
+nav#tabs a.navlink:hover{background:#1e3a5f}
+.vflow{width:100%;height:auto;max-height:340px}
+.vflow .vbox rect{fill:#0f1530;stroke:#2a3a7a;stroke-width:2}.vflow .vbox.human rect{stroke:#a78bfa}.vflow .vbox.anchor rect{stroke:#fbbf24}.vflow .vbox.agent rect{stroke:#49b6ff}.vflow .vbox.pay rect{stroke:#2dd4bf}.vflow .vbox.kas rect{stroke:#fbbf24;animation:kaspulse 2.4s infinite}
+.vflow text{fill:var(--fg);font:700 19px system-ui,sans-serif;text-anchor:middle}.vflow .sub{font-weight:400;font-size:12.5px;fill:var(--mut)}.vflow .lbl{font:600 13px system-ui;fill:var(--mut)}.vflow .lbl.ok{fill:var(--ok)}.vflow .lbl.bad{fill:var(--bad);text-anchor:start}
+.vflow .vline{stroke:#49b6ff88;stroke-width:3;fill:none;stroke-dasharray:6 6}
+.vflow .vsweep{stroke:var(--ok);stroke-width:2.5;fill:none;stroke-dasharray:7 5;marker-end:none}
+.vflow .vkill{stroke:var(--bad);stroke-width:3;fill:none;stroke-dasharray:3 6}
+.vflow .vkillbtn rect{fill:#7f1d1d;stroke:#ff6b6b;stroke-width:2;animation:vkp 2.2s infinite}.vflow .vkillbtn text{font-size:14px;fill:#fff}
+.vflow .vrefuse rect{fill:#451414;stroke:#ff6b6b;stroke-width:2}.vflow .vrefuse text{font-size:13px;fill:#ffc9c9}
+.vflow .vrefuse{animation:vrf 4s infinite}
+.vflow .dsw{fill:var(--ok)}.vflow .d1{fill:#49b6ff}.vflow .d2{fill:#2dd4bf}.vflow .d3{fill:#fbbf24}
+.vflow.revoked .vpaid,.vflow.revoked .vline.pay{opacity:.12}.vflow.nogrant #vDots{opacity:.35}
+@keyframes vkp{50%{fill:#b91c1c}}@keyframes vrf{0%,55%{opacity:0}65%,95%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.vflow *{animation:none!important}.vflow animateMotion{display:none}}

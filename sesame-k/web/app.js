@@ -5,10 +5,11 @@ const short = t => (t && t.length > 22) ? t.slice(0, 12) + "..." + t.slice(-8) :
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fmt = (n, d = 0) => (n === null || n === undefined || Number.isNaN(n)) ? "-" : Number(n).toLocaleString("fr-FR", {maximumFractionDigits: d});
 const EXPLORER = "https://explorer-tn10.kaspa.org";           // URL pattern not verified on a real tx yet (see footer)
+const exLocal = txid => ` <a class="mut small" href="/site/explorer.html#tx=${encodeURIComponent(txid)}" title="Explorateur local">explorateur local</a>`;
 const txLink = (txid, url) => {
   if (!txid) return "-";
-  if (String(txid).startsWith("mock_") || !url) return `<span class="tx">${esc(short(txid))}</span> <span class="mut small">(mock)</span>`;
-  return `<a class="tx" target="_blank" rel="noopener" href="${esc(url)}">${esc(short(txid))}</a>`;
+  if (String(txid).startsWith("mock_") || !url) return `<span class="tx">${esc(short(txid))}</span> <span class="mut small">(mock)</span>${exLocal(txid)}`;
+  return `<a class="tx" target="_blank" rel="noopener" href="${esc(url)}">${esc(short(txid))}</a>${exLocal(txid)}`;
 };
 
 // ---------- admin token: sessionStorage only ----------
@@ -33,12 +34,14 @@ function showTokHint(on) { on = !!on && TOKREQ; document.querySelectorAll(".tokH
 const needTok = r => { const bad = (r.status === 401 || r.status === 403) && TOKREQ; showTokHint(bad); return bad ? "Jeton admin manquant ou refusé : collez-le dans le champ « jeton admin » en haut de page." : null; };
 document.querySelectorAll(".tokFocus").forEach(b => b.addEventListener("click", () => $("adminTok").focus()));
 
+let dag = null, home = null;
 // ---------- tabs ----------
 function show(tab) {
   document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + tab));
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   try { history.replaceState(null, "", "#" + tab); } catch (e) { /* ignore */ }
-  if (tab === "wallet") loadWallet(); if (tab === "market") loadMenu(); if (tab === "agent") loadAgent(); if (tab === "track") loadTrack(false);
+  if (dag) { tab === "dag" ? dag.start() : dag.stop(); } if (home) home.setActive(tab === "home");
+  if (tab === "wallet") loadWallet(); if (tab === "market") loadMenu(); if (tab === "agent") loadAgent(); if (tab === "track") loadTrack(false); if (tab === "vault") loadVault();
 }
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
 document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
@@ -279,6 +282,7 @@ $("aDec").addEventListener("click", async e => {
   out.innerHTML = v.pending ? '<b class="mut">en attente d\'indexation</b> <span class="mut small">(ancrage non encore visible, réessayez dans quelques secondes)</span>' : v.match && v.anchored ? '<b class="ok">MATCH on-chain</b>' : v.anchored === false && v.recomputed_hash === v.stored_hash ? '<b class="mut">MATCH (local, pas encore ancré)</b>' :
     v.match ? '<b class="ok">MATCH</b>' : `<b class="bad">PAS DE MATCH</b> <span class="mut small">${esc(v.reason || "")}</span>`;
 });
+const vaultTag = d => d.vault?.policy_hash ? `<span class="small" title="empreinte du mandat Vault sous lequel cette décision a été prise">mandat <code>${esc(short(d.vault.policy_hash))}</code>${d.econ?.vault_why ? ` · <b class="bad">${esc(d.econ.vault_why)}</b>` : ""}</span> ` : "";
 async function loadAgent() {
   const [s, i] = await Promise.all([api("/api/state"), api("/api/integrations")]);
   if (s.ok) { AUTO = !!s.data.auto; paintAuto();
@@ -288,10 +292,43 @@ async function loadAgent() {
     const ec = s.data.econ;
     if (ec && ec.n_buy + ec.n_skip) $("aAutoSt").textContent += ` · achats ${ec.n_buy} / refus ${ec.n_skip} (${fmt(ec.saved_kas, 3)} KAS économisés)`;
     $("aDec").innerHTML = (s.data.decisions || []).slice(0, 8).map(d => `<div class="small" style="border-top:1px solid var(--line);padding:5px 0"><b class="${d.action === "BUY" ? "ok" : d.action === "SELL" ? "bad" : "mut"}">${esc(d.action)}</b> @ ${fmt(d.price, 5)} · <span class="mut">${esc(d.reason_code)}</span> · ${esc(d.llm?.explanation || "")}
-      <br>${econBadge(d.econ)}<button class="alt" data-verify="${esc(d.id)}">Vérifier</button> <span class="small">${d.batch_id ? "lot #" + esc(d.batch_id) : "local, pas encore ancré"}</span></div>`).join("") || "Aucune décision."; }
+      <br>${vaultTag(d)}${econBadge(d.econ)}<button class="alt" data-verify="${esc(d.id)}">Vérifier</button> <span class="small">${d.batch_id ? "lot #" + esc(d.batch_id) : "local, pas encore ancré"}</span></div>`).join("") || "Aucune décision."; }
   const g = i.ok ? i.data : null;
   $("mcpSt").innerHTML = g?.mcp ? `${g.mcp.tools} outils · transport ${esc(g.mcp.transport)} · <code>${esc(g.mcp.command)}</code>` : "Statut indisponible (endpoint /api/integrations optionnel). Lancer <code>./run.sh mcp</code>.";
   $("adkSt").innerHTML = g?.adk ? `agent ${esc(g.adk.agent)} · modèle ${esc(g.adk.model)} · clé Gemini ${g.adk.key_present ? "présente" : "absente"} · <code>${esc(g.adk.command)}</code>` : "Statut indisponible. Lancer <code>./run.sh adk-demo</code>.";
+}
+
+
+// ---------- vault (read-only: grant/revoke stay in the CLI, the vault key never reaches the browser) ----------
+const VBADGE = {"MANDAT VÉRIFIÉ": "VALID", "MANDAT ALTÉRÉ": "TAMPERED", "MANDAT RÉVOQUÉ": "TAMPERED"};
+async function loadVault() {
+  const r = await api("/api/vault"), v = r.data || {};
+  if (!r.ok) { $("vState").innerHTML = "<span class='bad'>Endpoint /api/vault indisponible.</span>"; return; }
+  const b = v.badge || v.label || "-";
+  $("vBadge").className = "vbadge " + (VBADGE[b] || "PENDING"); $("vBadge").textContent = b;
+  document.getElementById("vaultFlow").classList.toggle("revoked", !!v.revoked);
+  document.getElementById("vaultFlow").classList.toggle("nogrant", v.state === "NO_GRANT");
+  if (v.state === "NO_GRANT" || !v.policy) {
+    $("vState").innerHTML = "Aucun mandat actif sur ce serveur. L'humain en crée un avec la CLI (commandes ci-dessous) ; le serveur l'applique dès que <code>VAULT_STATE</code> pointe vers <code>data/vault.json</code>.";
+    $("vNums").innerHTML = ""; $("vPolicy").innerHTML = ""; $("vLinks").innerHTML = ""; return;
+  }
+  $("vState").innerHTML = `${v.revoked ? "Kill switch actionné : l'agent refuse de payer." : v.expired ? "Mandat expiré." : v.active ? "Mandat actif : l'agent peut acheter dans l'enveloppe." : ""}${v.mock ? ' <span class="mut small">(chaîne mock : la vérification on-chain reste en attente)</span>' : ""}`;
+  $("vNums").innerHTML = [["Accordé", v.granted_kas], ["Dépensé", v.used_kas], ["Retourné (sweep)", v.swept_kas], ["Restant", v.remaining_kas]]
+    .map(([k, x]) => `<div class="kpi"><span class="k">${k} (KAS)</span><b>${fmt(x, 4)}</b></div>`).join("");
+  const p = v.policy;
+  $("vPolicy").innerHTML = `<table>
+    <tr><th>Enveloppe</th><td>${fmt(p.allowance_sompi / 1e8, 4)} KAS</td></tr>
+    <tr><th>Plafond horaire</th><td>${fmt(p.max_per_hour_sompi / 1e8, 4)} KAS / h</td></tr>
+    <tr><th>Prix max par signal</th><td>${fmt(p.max_price_sompi / 1e8, 4)} KAS</td></tr>
+    <tr><th>Fournisseurs autorisés</th><td>${(p.providers || []).map(x => `<code>${esc(x)}</code>`).join(" ")}</td></tr>
+    <tr><th>Expire</th><td>${new Date(p.expires_at * 1000).toLocaleString("fr-FR")}</td></tr>
+    <tr><th>Empreinte de la politique (sha256)</th><td><code>${esc(v.policy_hash)}</code></td></tr>
+    <tr><th>Empreinte lue sur Kaspa (SKV1)</th><td><code>${esc(v.onchain_hash || "en attente")}</code></td></tr></table>`;
+  const L = [];
+  if (v.grant_txid) L.push(`Mandat (SKV1) : ${txLink(v.grant_txid, v.grant_url)}`);
+  (v.sweeps || []).forEach(x => L.push(`Retour (SKV2) : ${txLink(x.txid, x.url)}`));
+  if (v.revoke_txid) L.push(`Coupe-circuit (SKV0) : ${txLink(v.revoke_txid, v.revoke_url)}${v.revoke_onchain ? ' <b class="ok">confirmé on-chain</b>' : ""}`);
+  $("vLinks").innerHTML = L.map(x => `<div class="small" style="padding:3px 0">${x}</div>`).join("");
 }
 
 // ---------- agent card ----------
@@ -336,5 +373,16 @@ $("tTamper").addEventListener("click", async e => {
     <br><span class="small mut">Le vrai journal n'est pas modifié (${d.real_log_modified === false ? "confirmé" : "?"}).</span></p>`;
 });
 
+// ---------- 3D BlockDAG + home visuals ----------
+// (dynamic import keeps app.js a plain script for `node --check`; a failure here never breaks the other tabs)
+async function loadVisuals() {
+  try {
+    const [d, h] = await Promise.all([import("./dag3d.js"), import("./home.js")]);
+    dag = d.createDag({api, needTok, getMode: () => MODE, getNet: () => net, esc, fmt}); home = h.createHome();
+    const cur = (location.hash || "#home").slice(1); if (cur === "dag") dag.start(); home.setActive(cur === "home" || !cur);
+  } catch (e) { console.error("visuels indisponibles", e); }
+}
+$("goDag").addEventListener("click", () => show("dag"));
+
 // ---------- boot ----------
-(async () => { await loadMode(); loadCard(); netLoop(); show((location.hash || "#home").slice(1) in {home: 1, network: 1, wallet: 1, market: 1, agent: 1, track: 1} ? location.hash.slice(1) : "home"); })();
+(async () => { await loadMode(); loadCard(); netLoop(); loadVisuals(); show((location.hash || "#home").slice(1) in {home: 1, network: 1, dag: 1, wallet: 1, market: 1, agent: 1, track: 1, vault: 1} ? location.hash.slice(1) : "home"); })();

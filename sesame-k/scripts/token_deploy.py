@@ -18,6 +18,8 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for f in ("--newkey", "--faucet", "--build", "--deploy", "--balance", "--verify"):
         p.add_argument(f, action="store_true")
+    p.add_argument("--resume", metavar="CONTRACT", default=None,
+                   help="continue on an existing contract: skip deploy, skip mint if the owner already holds SKC")
     p.add_argument("--gas-price-gwei", type=float, default=None, help="override legacy gas price")
     return p.parse_args(argv)
 
@@ -82,7 +84,7 @@ def anchor_l1(w3, info):
     async def go():
         ch = make_chain(s)
         try:
-            return await ch.anchor(payload)
+            return await ch.anchor(payload, 50_000_000)  # 0.5 KAS output: KIP-9 storage-mass safe
         finally:
             await ch.close()
     return asyncio.run(go())
@@ -101,22 +103,43 @@ def verify(address=None, retries=4):
     return False
 
 
-def full_run(override=None):
+def already_minted(c, owner):
+    return c.functions.balanceOf(owner).call() > 0 or c.functions.totalSupply().call() > 0
+
+
+def full_run(override=None, resume=None):
     sys.path.insert(0, str(C.ROOT))
     sys.path.insert(0, os.path.dirname(__file__))
     import token_demo as T
-    info = deploy(override)
-    w3 = C.w3(); a = C.acct(); c = w3.eth.contract(address=info["address"], abi=C.load_build()["abi"])
-    lines = ["# --- L2 token: SKC on Igra Galleon testnet (chain 38836) ---",
+    w3 = C.w3(); a = C.acct()
+    if resume:
+        tj = C.ROOT / "data" / "token.json"
+        info = json.loads(tj.read_text()) if tj.exists() else {}
+        if info.get("address", "").lower() != resume.lower():
+            info = {"address": resume, "deploy_tx": info.get("deploy_tx", "?"), "chainId": C.CHAIN_ID, "deployer": a.address}
+        if len(w3.eth.get_code(resume)) == 0:
+            raise SystemExit("no contract code at --resume address")
+    else:
+        info = deploy(override)
+    c = w3.eth.contract(address=info["address"], abi=C.load_build()["abi"])
+    lines = ["# --- L2 token: SKC on Igra Galleon testnet (chain 38836) ---" + (" (resumed)" if resume else ""),
              f"contract {info['address']}  {C.EXPLORER}/address/{info['address']}",
              f"deploy {info['deploy_tx']}  {C.EXPLORER}/tx/{info['deploy_tx']}"]
-    for label, fn in T.steps(w3, c, a, 10.0):
+    from eth_account import Account
+    to = Account.create().address   # throwaway recipient, key discarded, never stored or printed
+    for label, fn in T.steps(w3, c, a, 10.0, to):
+        if resume and label == "mint" and already_minted(c, a.address):
+            print("mint skipped (owner already holds SKC)"); continue
         h = T.send(w3, a, fn); lines.append(f"{label} {h}  {C.EXPLORER}/tx/{h}"); print(lines[-1])
-    txid = anchor_l1(w3, info)
-    lines.append(f"L1 anchor SKC1 (payload = chain+contract+code hash)  {txid}  https://explorer-tn10.kaspa.org/txs/{txid}")
-    print(lines[-1])
-    h = T.send(w3, a, c.functions.setKaspaAnchor(bytes.fromhex(txid)))
-    lines.append(f"setKaspaAnchor {h}  {C.EXPLORER}/tx/{h}"); print(lines[-1])
+    anchored = c.functions.kaspaAnchorTx().call().hex()
+    if resume and anchored != "00" * 32:
+        txid = anchored; print("L1 anchor already set:", txid)
+    else:
+        txid = anchor_l1(w3, info)
+        lines.append(f"L1 anchor SKC1 (payload = chain+contract+code hash)  {txid}  https://explorer-tn10.kaspa.org/txs/{txid}")
+        print(lines[-1])
+        h = T.send(w3, a, c.functions.setKaspaAnchor(bytes.fromhex(txid)))
+        lines.append(f"setKaspaAnchor {h}  {C.EXPLORER}/tx/{h}"); print(lines[-1])
     ok = verify(info["address"])
     lines.append(f"explorer source verification: {'submitted' if ok else 'FAILED, rerun --verify'}")
     with open(C.PITCH, "a") as f:
@@ -131,7 +154,7 @@ def main(argv=None):
     if a.faucet: faucet()
     if a.balance:
         w = C.w3(); print(w.eth.get_balance(C.acct().address) / 1e18, "iKAS")
-    if a.deploy: full_run(a.gas_price_gwei)
+    if a.deploy or a.resume: full_run(a.gas_price_gwei, a.resume)
     elif a.verify: verify()
 
 

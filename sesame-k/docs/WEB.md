@@ -7,7 +7,7 @@ page is served by the SESAME-K server (same origin). Testnet-10 only, paper only
 ## Files
 | File | Role |
 |---|---|
-| `web/index.html` | 6 tabs: Accueil, Reseau Kaspa, Portefeuille, Marche des signaux, Agent IA, Track record |
+| `web/index.html` | tabs: Accueil, Reseau Kaspa, BlockDAG 3D, Portefeuille, Marche des signaux, Agent IA, Track record, Vault (+ lien "Explorateur" vers `/site/explorer.html`, page separee) |
 | `web/style.css`, `web/app.js` | dark theme (same tokens as `sesamek/static/dashboard.html`), all logic |
 | `web/vendor/kaspa/` | `kaspa.js`, `kaspa_bg.wasm` (3 MB), `LICENSE`: official Kaspa WASM SDK v2.1.0, **RPC-only web build** copied from `kaspa-js-sdk/kaspa-wasm32-sdk/web/kaspa-rpc/` |
 
@@ -101,3 +101,20 @@ Tests: `tests/test_integration_site.py`. `PRICE_SENTIMENT` default is now 0.2 KA
 - **Jeton admin** : `./run.sh site` fixe `MOCK_LOOPBACK_OPEN=1` : en mode mock et pour un client loopback sans en-tête de proxy, le jeton n'est pas exigé (rien n'est dépensé). Ignoré en mode testnet.
 - **Réseau** : le WASM direct n'est utilisé que si `/api/mode` répond `real`; en mock le site ne contacte aucun hôte externe.
 - `/api/trackrecord` et la carte agent sont mis en cache 30 s (invalidé à chaque événement) et les ancrages confirmés ne sont pas relus.
+
+## Onglet « BlockDAG 3D » et visuels d'accueil (2026-11-28)
+- `web/dag3d.js` : rendu 3D maison sur canvas 2D (projection perspective, orbite souris, molette, brouillard de profondeur, halos pré-rendus), aucune bibliothèque. ~400 blocs max, 1 à 3 parents, 7 voies en parallèle. Cadence = `net.bps` (WASM ou `/api/kaspa/features`), 10 par défaut si inconnue. Pause hors onglet / onglet masqué.
+- Nos transactions viennent de `GET /api/state` (`payments`, `batches`, sondé toutes les 4 s tant que l'onglet est ouvert) : paiements = impulsions turquoise, ancrages SK1 = bloc doré verrouillé. Clic = txid, rôle, lien `https://explorer-tn10.kaspa.org/txs/<txid>` (mock : lien montré mais signalé fictif).
+- « Simuler un paiement » : mock = animation locale (rien n'est dépensé) ; testnet = `POST /api/x402/buy {"name":"orderbook"}` avec le jeton admin du champ existant.
+- `web/home.js` : carrousel du deck v3 (9 diapositives, flèches, points, défilement auto 5 s, pause au survol), pause de la vidéo hors Accueil.
+- Médias : `GET /site-media/<nom>` (lecture seule, liste blanche exacte : `SESAME-K-explainer-20s.webm`, `explainer-storyboard.png`, `s-1.png` à `s-9.png` pris dans `pitch/` et `pitch/v3-render/`) ; tout autre nom, y compris traversée de chemin, répond 404. Le webm (10 Mo) n'est pas copié dans `web/`.
+- `app.js` charge ces deux modules par `import()` dynamique (reste un script simple pour `node --check`) ; un échec n'affecte pas les autres onglets.
+- Tests : `tests/test_web_3d.py`.
+
+## Vault tab (human mandate, read-only) + SKC card
+- `GET /api/vault` (free, read-only, always 200): `vault.summary(vault.Store())` merged with `await vault.verify(sk.chain, Store())`, plus `badge` (`MANDAT VÉRIFIÉ` / `MANDAT ALTÉRÉ` / `MANDAT RÉVOQUÉ` / `EN ATTENTE` / `AUCUN MANDAT`). No vault file: `{state:"NO_GRANT", label:"AUCUN MANDAT", active:false}`. The state file is `VAULT_STATE` or `data/vault.json`; `./run.sh site|demo-day|run-server` export `VAULT_STATE` when `data/vault.json` exists (`VAULT_STATE=` empty disables).
+- The tab shows an animated SVG (Humain/coffre -> mandat SKV1 -> Agent IA -> paiements x402 -> Kaspa, kill switch SKV0, sweep SKV2), granted/used/swept/remaining, the policy, its sha256 and the on-chain hash, the grant/revoke/sweep links. There is NO grant/revoke button: the vault key stays in the CLI (`scripts/vault_cli.py`), the tab prints the commands.
+- Agent tab: each decision shows its vault policy hash (`decision.vault.policy_hash`) and the `vault_why` refusal code when the econ gate skipped on the mandate.
+- SKC card (static): contract `0xA5cDf2f6e168B06521de2305a77954698be52377` on Igra Galleon testnet, link to explorer.galleon-testnet.igralabs.com.
+- Every txid shown in the site is also linked to the local explorer page `/site/explorer.html#tx=<txid>` (page owned by another task).
+- Deck carousel: 10 slides (`/site-media/s-1..s-10.png`, whitelist `N_SLIDES` in `sesamek/app.py`).

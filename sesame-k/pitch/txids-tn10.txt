@@ -15,10 +15,19 @@ x402 pay 0.2 KAS (sentiment burst 3/3, stage)  9e41cae37ab9d404dd7b4e2ee71f73d4e
 anchor SK1 + merkle root 244c76cd6563193eb1cdf928a8b52cc2e4589c056a488d74650d41a7fb67cb67 (stage)  10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f  https://explorer-tn10.kaspa.org/txs/10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
 # result: decision match=True, track record VALID, tamper demo TAMPERED
 
-# --- L2 token: SKC on Igra Galleon testnet (chain 38836) --- NOT DEPLOYED YET (blocked on gas)
-L2 address (deployer/agent)  0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b  https://explorer.galleon-testnet.igralabs.com/address/0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b
+# --- L2 token: SKC on Igra Galleon testnet (chain 38836), deployed 28/11/2026 ---
+L2 address (deployer/owner/agent)  0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b  https://explorer.galleon-testnet.igralabs.com/address/0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b
 faucet 0.1 iKAS (Igra faucet, 1 per address per day)  0x2bf890417bc0a18b1916a40c5e6dbec9f0ac98337e75473ceb0c62a013724fe3  https://explorer.galleon-testnet.igralabs.com/tx/0x2bf890417bc0a18b1916a40c5e6dbec9f0ac98337e75473ceb0c62a013724fe3
-# Igra min gas price 2000 gwei: deploy ~511k gas = ~1.03 iKAS; need ~1.5 iKAS total, faucet gives 0.1 max.
+contract SKC (SignalCredit)  0xA5cDf2f6e168B06521de2305a77954698be52377  https://explorer.galleon-testnet.igralabs.com/address/0xA5cDf2f6e168B06521de2305a77954698be52377
+deploy  fd63fcdaa894152c3fa07dfabeac485321b98bceebd60aa320a2d172aca677e5  https://explorer.galleon-testnet.igralabs.com/tx/fd63fcdaa894152c3fa07dfabeac485321b98bceebd60aa320a2d172aca677e5
+mint 10 SKC to agent  1b6b73560e4a26ea7adff6cc3f202615937f21d7327b184f8ef9acfb56106011  https://explorer.galleon-testnet.igralabs.com/tx/1b6b73560e4a26ea7adff6cc3f202615937f21d7327b184f8ef9acfb56106011
+# first full run crashed at the transfer step (ContractLogicError: balance, estimate_gas raced the mint receipt); fixed send() (receipt wait + estimate retry), resumed with --resume
+transfer 1 SKC to throwaway 0x069Ab9Ef0049412c6f1003DFC0EC3c73Ae43FABF  a910dffca25186c972b2a0ac88b0785f1281bb3f1cd18ff057e35d3d65e3e078  https://explorer.galleon-testnet.igralabs.com/tx/a910dffca25186c972b2a0ac88b0785f1281bb3f1cd18ff057e35d3d65e3e078
+buySignal brief (burn 1 SKC, event SignalBought)  7559aeb7421974519dad3c079ba30fb3d90408f40a1bd0b107f83213f71ec864  https://explorer.galleon-testnet.igralabs.com/tx/7559aeb7421974519dad3c079ba30fb3d90408f40a1bd0b107f83213f71ec864
+L1 anchor SKC1 0.5 KAS (payload = chain 38836 + contract + keccak(runtime code))  7db0d569cad1513846bc20ed735fb4006972000719e4cebf16b5143fc065b79c  https://explorer-tn10.kaspa.org/txs/7db0d569cad1513846bc20ed735fb4006972000719e4cebf16b5143fc065b79c
+setKaspaAnchor (L2 -> L1 txid)  9342a0e32f85cfb46a9734f23d0058aaab0c5c741ea504bc98e0efa3719f7b13  https://explorer.galleon-testnet.igralabs.com/tx/9342a0e32f85cfb46a9734f23d0058aaab0c5c741ea504bc98e0efa3719f7b13
+explorer source verification: Blockscout is_verified=true (solc 0.8.20, optimizer 200)  https://explorer.galleon-testnet.igralabs.com/address/0xA5cDf2f6e168B06521de2305a77954698be52377?tab=contract
+# result: python scripts/token_demo.py --provenance -> OURS: VERIFIED
 
 # --- kaspa-x402 native (PAYMENT-SIGNATURE, client-signed tx, server broadcast, standard-native, TN10) ---
 x402 native pay 0.2 KAS /signal/orderbook (PAYMENT-SIGNATURE -> 200 + PAYMENT-RESPONSE)  d84172eef8f11c8029646192557a88ae38d134bb03d9c35746af49a7408dc17b  https://explorer-tn10.kaspa.org/txs/d84172eef8f11c8029646192557a88ae38d134bb03d9c35746af49a7408dc17b
@@ -26,3 +35,19 @@ x402 native pay 0.2 KAS /signal/orderbook (PAYMENT-SIGNATURE -> 200 + PAYMENT-RE
 # --- multi-provider economy (./run.sh multi-provider, TN10): provider B whale-alerts (kaspa402) + provider A SESAME-K ---
 multi-provider: external whale alert 0.2 KAS (provider B, examples/provider_whales.py)  d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554  https://explorer-tn10.kaspa.org/txs/d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554
 multi-provider: internal brief 0.25 KAS (provider A, /v1/brief)  e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef  https://explorer-tn10.kaspa.org/txs/e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef
+# --- ./run.sh warmup on testnet-10 (28/11/2026 14:12 local) ---
+warmup: paiement signal orderbook  f19ddd374fc2213635218f21f02f266a70295123c3348291e373dd08449db768  https://explorer-tn10.kaspa.org/txs/f19ddd374fc2213635218f21f02f266a70295123c3348291e373dd08449db768
+warmup: paiement signal volatility  97401c2e9e21507fbea4a11c9864ace996eccccf4bd24d52d225ffce66eaf59c  https://explorer-tn10.kaspa.org/txs/97401c2e9e21507fbea4a11c9864ace996eccccf4bd24d52d225ffce66eaf59c
+warmup: ancrage SK1  a0e5a19ac61196ccdb63600cc4b7d93cbd4431c32b547a61e10b7720678e19de  https://explorer-tn10.kaspa.org/txs/a0e5a19ac61196ccdb63600cc4b7d93cbd4431c32b547a61e10b7720678e19de
+# result: track record VALID
+
+# --- Vault humain↔IA (TN10, 28/11/2026): mandat humain -> agent, kill switch, retour; status = MANDAT VÉRIFIÉ ---
+vault address (human key, never shown to the agent)  kaspatest:qqz7435sv4xla5d7xn23mhqghz4eelpl77t4uw0vgx6wqctvds5rzpn2phhka  https://explorer-tn10.kaspa.org/addresses/kaspatest:qqz7435sv4xla5d7xn23mhqghz4eelpl77t4uw0vgx6wqctvds5rzpn2phhka
+fund vault 5 KAS (agent wallet -> vault)  7defb255f71f8adf96da50f431c88e24b7afd07e631077f7430cf5a721def515  https://explorer-tn10.kaspa.org/txs/7defb255f71f8adf96da50f431c88e24b7afd07e631077f7430cf5a721def515
+GRANT 2 KAS vault -> agent, payload SKV1+sha256(policy) cbfe939d4da7674dfd3e64163183d2dd587009d72c5c437821588c7e03d7b476 (max 1 KAS/h, max price 0.25, providers self, 2h)  2bb5a3167e76f5d2de359299aa3deed41af23533228c4fe8b84d0ebf2d2b3f0e  https://explorer-tn10.kaspa.org/txs/2bb5a3167e76f5d2de359299aa3deed41af23533228c4fe8b84d0ebf2d2b3f0e
+agent buy 1 within mandate, orderbook 0.2 KAS  c125a82f11a46ff987c36e26887bf0fed9e218407130e3b5e3cabfe2eae8b920  https://explorer-tn10.kaspa.org/txs/c125a82f11a46ff987c36e26887bf0fed9e218407130e3b5e3cabfe2eae8b920
+agent buy 2 within mandate, orderbook 0.2 KAS  e1bb71c191415cf78cf0d2e6e58a9dee6b64b274b8ec085b0f0898196861ea6d  https://explorer-tn10.kaspa.org/txs/e1bb71c191415cf78cf0d2e6e58a9dee6b64b274b8ec085b0f0898196861ea6d
+# buy 3 volatility 0.3 KAS: SKIPPED skip_vault_policy (price_above_max 0.25), no tx
+SWEEP 1.6 KAS agent -> vault (agent key, payload SKV2+hash)  7a8077b46da068cc290884c1fa9865113b0b68c71db5cdaa98337f03be7615b1  https://explorer-tn10.kaspa.org/txs/7a8077b46da068cc290884c1fa9865113b0b68c71db5cdaa98337f03be7615b1
+REVOKE kill switch, payload SKV0+hash (first attempt failed locally: 0.2 KAS output = storage-mass fee > MAX_FEE; re-sent with 1 KAS; agent already refused buys from the local flag)  cf27584b202c19826638792d83eba44afcf0345f3d7cbadbd758969080ea47fe  https://explorer-tn10.kaspa.org/txs/cf27584b202c19826638792d83eba44afcf0345f3d7cbadbd758969080ea47fe
+# result: after revoke a buy is refused (revoked); status: MANDAT VÉRIFIÉ, revoke on-chain OK

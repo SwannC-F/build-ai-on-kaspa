@@ -1,0 +1,175 @@
+"""The demo agent: reads pages, pays for premium content with KAS when it is worth it, verifies what it bought.
+
+Budget and hash checks are enforced in code, not left to the model: the model can ask to buy, the tool decides.
+With GEMINI_API_KEY the agent is Gemini (function calling); without it a scripted agent drives the same tools."""
+import hashlib
+import json
+import os
+import re
+import time
+
+import httpx
+
+from kaspa402 import Kaspa402Client
+from kaspa402.client import PaymentError
+
+MAX_PER_ITEM_KAS = float(os.environ.get("DEMO_MAX_PER_ITEM_KAS", 0.5))
+BUDGET_KAS = float(os.environ.get("DEMO_BUDGET_KAS", 1.0))
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+EXPLORER = "https://explorer-tn10.kaspa.org/txs/{}"
+SPENT = {"kas": 0.0}
+
+SYSTEM_PROMPT = f"""You are a research assistant that can pay for content by itself, in KAS on Kaspa testnet-10.
+
+How you work:
+- Start by reading the page the user is talking about with read_page. The research site is at {{base}}/.
+- Premium content answers HTTP 402 Payment Required with a price. To get it, call buy with its URL.
+- Spending rules, enforced by the buy tool: at most {MAX_PER_ITEM_KAS:g} KAS per item, {BUDGET_KAS:g} KAS in total.
+  If something costs more, do not try to get around it: tell the user the price and that it is over budget.
+- Every purchase returns hash_ok. If hash_ok is false, the content is not what the site announced:
+  do not use it, say so plainly, and give the transaction link so the user can dispute it.
+- When you used paid content, end your answer with the price, the transaction link, and "content verified" or not.
+- Answer in the user's language, briefly. Never invent figures that are not in what you read."""
+
+
+def reset_budget():
+    SPENT["kas"] = 0.0
+
+
+def _step(steps, kind, text, link=None):
+    steps.append({"t": round(time.time(), 2), "kind": kind, "text": text, **({"link": link} if link else {})})
+
+
+def _strip_html(html: str) -> str:
+    links = re.findall(r'<a[^>]*href="([^"]+)"[^>]*>', html)
+    text = re.sub(r"<(script|style)[\s\S]*?</\1>", " ", html)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:3000] + "\nLinks: " + ", ".join(dict.fromkeys(links))
+
+
+class Tools:
+    def __init__(self, base, mode, steps):
+        self.base, self.mode, self.steps = base.rstrip("/"), mode, steps
+
+    def _abs(self, url):
+        url = url.strip()
+        return url if url.startswith("http") else self.base + "/" + url.lstrip("/")
+
+    async def read_page(self, url: str) -> dict:
+        url = self._abs(url)
+        if not url.startswith(self.base):
+            return {"error": "only the demo research site can be read in this demo"}
+        async with httpx.AsyncClient(timeout=20) as h:
+            r = await h.get(url)
+        if r.status_code == 402:
+            acc = r.json()["accepts"][0]
+            _step(self.steps, "402", f"402 Payment Required: {acc['amountKAS']} KAS", None)
+            return {"status": 402, "price_kas": float(acc["amountKAS"]), "note": "premium: call buy to pay for it"}
+        _step(self.steps, "read", f"Read {url.replace(self.base, '') or '/'}")
+        body = r.text
+        return {"status": r.status_code, "content": _strip_html(body) if "<html" in body[:200].lower() else body[:4000]}
+
+    async def buy(self, url: str) -> dict:
+        url = self._abs(url)
+        if not url.startswith(self.base + "/premium/"):
+            return {"error": "only /premium/ items of the demo site can be bought"}
+        async with httpx.AsyncClient(timeout=20) as h:
+            r = await h.get(url)
+            cat = {c["url"]: c for c in (await h.get(self.base + "/premium/catalog.json")).json()}
+        if r.status_code != 402:
+            return {"error": f"not a paid item (HTTP {r.status_code})"}
+        price = float(r.json()["accepts"][0]["amountKAS"])
+        _step(self.steps, "402", f"402 Payment Required: {price:g} KAS for {url.replace(self.base, '')}")
+        if price > MAX_PER_ITEM_KAS or SPENT["kas"] + price > BUDGET_KAS:
+            why = (f"price {price:g} KAS is above the {MAX_PER_ITEM_KAS:g} KAS per-item limit" if price > MAX_PER_ITEM_KAS
+                   else f"would exceed the {BUDGET_KAS:g} KAS budget ({SPENT['kas']:g} KAS already spent)")
+            _step(self.steps, "refuse", f"Refused to pay: {why}")
+            return {"bought": False, "reason": why, "price_kas": price}
+        client = (Kaspa402Client.from_env(env_path=os.environ["DEMO_WALLET_ENV"], max_price_kas=MAX_PER_ITEM_KAS)
+                  if self.mode == "testnet" else Kaspa402Client.mock(self.base, max_price_kas=MAX_PER_ITEM_KAS))
+        _step(self.steps, "pay", f"Paying {price:g} KAS on Kaspa {'testnet-10' if self.mode == 'testnet' else '(mock)'}…")
+        try:
+            async with client as c:
+                r2 = await c.get(url)
+                p = c.payments[-1]
+        except PaymentError as e:
+            _step(self.steps, "error", f"Payment failed: {e}")
+            return {"bought": False, "reason": f"payment failed: {e}"}
+        SPENT["kas"] += price
+        link = EXPLORER.format(p["txid"]) if self.mode == "testnet" else None
+        _step(self.steps, "paid", f"Paid · tx {p['txid'][:12]}… · unlocked in {p['unlock_ms'] / 1000:.1f} s", link)
+        got = hashlib.sha256(r2.content).hexdigest()
+        expected = cat.get(url, {}).get("sha256")
+        ok = got == expected
+        _step(self.steps, "hash-ok" if ok else "hash-bad",
+              "Content matches the hash the site announced" if ok
+              else "Content does NOT match the announced hash: tampered")
+        return {"bought": True, "price_kas": price, "txid": p["txid"], "tx_link": link, "hash_ok": ok,
+                "spent_total_kas": round(SPENT["kas"], 4), "content": r2.text[:4000]}
+
+
+DECLS = [
+    {"name": "read_page", "description": "Read a page of the research site. Premium pages answer 402 with a price.",
+     "parameters": {"type": "OBJECT", "properties": {"url": {"type": "STRING"}}, "required": ["url"]}},
+    {"name": "buy", "description": "Pay for a premium /premium/ URL in KAS and get its content. Enforces the budget "
+                                   "and checks the content hash against the site's catalogue.",
+     "parameters": {"type": "OBJECT", "properties": {"url": {"type": "STRING"}}, "required": ["url"]}},
+]
+
+
+async def _gemini_agent(msg, tools, key):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    contents = [{"role": "user", "parts": [{"text": msg}]}]
+    sys_prompt = SYSTEM_PROMPT.replace("{base}", tools.base)
+    async with httpx.AsyncClient(timeout=60) as h:
+        for _ in range(8):
+            r = await h.post(url, headers={"x-goog-api-key": key}, json={
+                "systemInstruction": {"parts": [{"text": sys_prompt}]}, "contents": contents,
+                "tools": [{"functionDeclarations": DECLS}]})
+            r.raise_for_status()
+            cand = r.json()["candidates"][0]["content"]
+            contents.append(cand)
+            calls = [p["functionCall"] for p in cand.get("parts", []) if "functionCall" in p]
+            if not calls:
+                return "".join(p.get("text", "") for p in cand.get("parts", [])).strip()
+            responses = []
+            for call in calls:
+                fn = getattr(tools, call["name"], None)
+                out = await fn(**call.get("args", {})) if fn else {"error": "unknown tool"}
+                responses.append({"functionResponse": {"name": call["name"], "response": out}})
+            contents.append({"role": "user", "parts": responses})
+    return "I stopped after too many steps."
+
+
+async def _scripted_agent(msg, tools):
+    """Same tools, fixed reasoning: used when no Gemini key is configured (labelled as such in the UI)."""
+    await tools.read_page("/")
+    m = msg.lower()
+    slug = ("institutional-flows-2027" if any(w in m for w in ("institution", "flow", "outlook", "5 kas"))
+            else "dagknight-explained" if "dagknight" in m or "consensus" in m else "dag-throughput-q4")
+    res = await tools.buy(f"/premium/{slug}")
+    if not res.get("bought"):
+        return f"I did not buy it: {res.get('reason')}."
+    if not res["hash_ok"]:
+        return ("I paid, but the content does not match the hash the site announced, so I won't use it. "
+                f"Transaction: {res['tx_link'] or res['txid']}")
+    bullets = [l.strip() for l in res["content"].splitlines() if re.match(r"^\d\.|^- ", l.strip())][:4]
+    return ("Here is what the premium report says:\n" + "\n".join(bullets) +
+            f"\n\nPaid {res['price_kas']:g} KAS · {res['tx_link'] or res['txid']} · content verified")
+
+
+async def run(msg, *, base, mode):
+    steps = []
+    tools = Tools(base, mode, steps)
+    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    t0 = time.time()
+    try:
+        if key:
+            answer, who = await _gemini_agent(msg, tools, key), f"Gemini ({GEMINI_MODEL})"
+        else:
+            answer, who = await _scripted_agent(msg, tools), "scripted agent (no Gemini key)"
+    except httpx.HTTPError as e:
+        answer, who = f"The model call failed ({type(e).__name__}). Check GEMINI_API_KEY.", "error"
+    return {"answer": answer, "steps": steps, "agent": who, "spent_kas": round(SPENT["kas"], 4),
+            "budget_kas": BUDGET_KAS, "seconds": round(time.time() - t0, 1)}
