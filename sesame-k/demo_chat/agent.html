@@ -32,6 +32,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0
 .msg.bot { align-self: flex-start; background: var(--raise); border-bottom-left-radius: 4px; }
 .msg.bot a { color: var(--mint); }
 .who { font: 500 11px var(--mono); color: var(--muted); margin-bottom: 5px; }
+.dls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; white-space: normal; }
+.dl { font: 500 12px var(--mono); color: var(--mint) !important; text-decoration: none; border: 1px solid #2a5a4a; border-radius: 8px; padding: 6px 10px; background: #12302a; }
+.dl:hover { border-color: var(--mint); }
+.dl.bad { color: var(--red) !important; border-color: #5a2f2f; background: #2e1717; }
+.k-file { color: var(--mint); }
 .trail { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 6px; max-width: 88%; }
 .chip-s { font: 500 11px/1 var(--mono); padding: 5px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); opacity: 0; transition: opacity .25s; }
 .chip-s.on { opacity: 1; }
@@ -162,7 +167,7 @@ const log = $("log"), lines = $("lines");
 let tampered = false, stats = {pay: 0, unlocks: [], ref: 0, tamp: 0}, lastT = null, walletTs = 0;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const linkify = s => esc(s).replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>").replace(/^-{3,}$/gm, "").replace(/`([^`]+)`/g, "$1").replace(/\n{3,}/g, "\n\n").replace(/(https:\/\/explorer-tn10\.kaspa\.org\/txs\/[0-9a-f]{64})/g, '<a href="$1" target="_blank" rel="noopener">explorer ↗</a>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-const TAG = {"hash-none": "NO HASH", "402": "402", pay: "PAY", paid: "PAID", "hash-ok": "HASH ✓", "hash-bad": "HASH ✗", refuse: "REFUSED", error: "ERROR", llm: "MODEL", policy: "POLICY", read: "READ"};
+const TAG = {file: "FILE", "hash-none": "NO HASH", "402": "402", pay: "PAY", paid: "PAID", "hash-ok": "HASH ✓", "hash-bad": "HASH ✗", refuse: "REFUSED", error: "ERROR", llm: "MODEL", policy: "POLICY", read: "READ"};
 const hhmmss = t => new Date(t * 1000).toTimeString().slice(0, 8);
 function add(cls, html) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
 function logLine(s) {
@@ -172,7 +177,7 @@ function logLine(s) {
   if (s.detail || s.link) {
     det = Object.entries(s.detail || {}).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => {
       const val = /^[0-9a-f]{64}$/.test(String(v)) && k === "txid" ? '<a href="https://explorer-tn10.kaspa.org/txs/' + v + '" target="_blank" rel="noopener">' + v + "</a>" : esc(v);
-      return k + ": " + val; }).join("\n") + (s.link ? '\n<a href="' + s.link + '" target="_blank" rel="noopener">open in explorer ↗</a>' : "");
+      return k + ": " + val; }).join("\n") + (s.link ? (s.kind === "file" ? '\n<a href="' + s.link + '" download>download ⬇</a>' : '\n<a href="' + s.link + '" target="_blank" rel="noopener">open in explorer ↗</a>') : "");
   }
   el.innerHTML = '<span class="ts">' + hhmmss(s.t) + '</span><span class="dt">+' + (dt >= 1000 ? (dt / 1000).toFixed(1) + "s" : dt + "ms") + '</span><span class="tx"><span class="tag k-' + s.kind + '">' + (TAG[s.kind] || s.kind) + "</span>" + esc(s.text) + "</span>" + (det ? '<div class="detail">' + det + "</div>" : "");
   if (det) el.addEventListener("click", e => { if (e.target.tagName !== "A") el.classList.toggle("open"); });
@@ -226,7 +231,10 @@ async function ask(text) {
       logLine(s);
       await new Promise(res => setTimeout(res, 160));
     }
-    add("msg bot", '<div class="who">' + esc(j.agent) + " · " + j.seconds + " s</div>" + linkify(j.answer));
+    const files = j.steps.filter(s => s.kind === "file" && s.link).map(s => {
+      const d = s.detail || {}, tag = d.verified === true ? "verified ✓" : d.verified === false ? "TAMPERED ✗" : "unverified";
+      return '<a class="dl' + (d.verified === false ? " bad" : "") + '" href="' + s.link + '" download>⬇ ' + esc(d.file || "file") + " · " + tag + "</a>"; }).join("");
+    add("msg bot", '<div class="who">' + esc(j.agent) + " · " + j.seconds + " s</div>" + linkify(j.answer) + (files ? '<div class="dls">' + files + "</div>" : ""));
     budget(j.spent_kas, j.budget_kas, j.max_per_item_kas);
     refreshWallet(); setTimeout(refreshWallet, 4000);
   } catch (e) { clearInterval(tick); wait.remove(); add("msg bot", "Request failed: " + esc(String(e))); }

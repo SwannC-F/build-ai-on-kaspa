@@ -112,6 +112,28 @@ async def set_budget(request: Request):
     return {"budget_kas": limits["budget"], "max_per_item_kas": limits["per_item"]}
 
 
+@app.get("/api/purchases")
+async def purchases():
+    return [{"txid": t, "file": v["url"].rsplit("/", 1)[-1], "price_kas": v["price_kas"], "sha256": v["sha256"],
+             "verified": v["hash_ok"], "ts": v["ts"], "download": f"/api/purchase/{t}"}
+            for t, v in sorted(agent_mod.PURCHASES.items(), key=lambda kv: -kv[1]["ts"])]
+
+
+@app.get("/api/purchase/{txid}")
+async def purchase(txid: str):
+    """Download what the agent paid for. The file name says whether its hash was verified."""
+    v = agent_mod.PURCHASES.get(txid)
+    if not v:
+        return JSONResponse({"error": "unknown purchase"}, status_code=404)
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", v["url"].rsplit("/", 1)[-1] or "content")
+    if "markdown" in v["type"] and not name.endswith(".md"):
+        name += ".md"
+    prefix = "" if v["hash_ok"] else ("TAMPERED-" if v["hash_ok"] is False else "UNVERIFIED-")
+    return Response(v["body"], media_type=v["type"], headers={
+        "Content-Disposition": f'attachment; filename="{prefix}{name}"', "X-Content-SHA256": v["sha256"],
+        "X-Kaspa-Txid": txid})
+
+
 @app.post("/api/clear")
 async def clear_chat():
     """New chat: the agent forgets the conversation, spending restarts at 0, the site serves genuine reports."""

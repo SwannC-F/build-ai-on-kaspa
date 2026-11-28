@@ -53,6 +53,7 @@ def _prompt(base):
             .replace("{budget}", f"{LIMITS['budget']:g}"))
 
 
+PURCHASES: dict = {}   # txid -> {"url", "body", "sha256", "hash_ok", "price_kas", "ts"}: what the agent bought
 HISTORY: list = []     # [{"role": "user"|"assistant", "content": str}], last turns only
 MAX_HISTORY = 12
 
@@ -190,6 +191,10 @@ class Tools:
                   "Content matches the hash the site announced" if ok
                   else "Content does NOT match the announced hash: tampered",
                   expected_sha256=expected, received_sha256=got, bytes=len(r2.content))
+        PURCHASES[p["txid"]] = {"url": url, "body": r2.content, "sha256": got, "hash_ok": ok, "price_kas": price,
+                                "ts": int(time.time()), "type": r2.headers.get("content-type", "application/octet-stream")}
+        _step(self.steps, "file", "Saved: you can download what was bought", f"/api/purchase/{p['txid']}",
+              file=url.rsplit("/", 1)[-1] or "content", sha256=got, verified=ok)
         out = {"bought": True, "price_kas": price, "txid": p["txid"], "tx_link": link, "hash_ok": ok,
                "spent_total_kas": round(SPENT["kas"], 4)}
         if ok is not False:
