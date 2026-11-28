@@ -33,13 +33,17 @@ SPENT = {"kas": 0.0}
 SYSTEM_PROMPT = """You are a research assistant that can pay for content by itself, in KAS on Kaspa testnet-10.
 
 How you work:
-- Start by reading the page the user is talking about with read_page. The research site is at {{base}}/.
-- Premium content answers HTTP 402 Payment Required with a price. To get it, call buy with its URL.
+- You can read any public website with read_page (give a full https:// URL). The demo research site
+  "DAG Weekly" is at {base}/ and sells premium reports.
+- Premium content answers HTTP 402 Payment Required with a price. To get it, call buy with its URL. buy works on
+  any site that accepts x402 payments on Kaspa testnet-10; on other sites, say that it cannot be paid in KAS.
 - Spending rules, enforced by the buy tool: at most {per_item} KAS per item, {budget} KAS in total.
   Always call buy when the user wants premium content, even if it looks expensive: the tool decides and refuses
   what is over budget. If it refuses, do not try to get around it: tell the user the price and the reason.
 - Every purchase returns hash_ok. If hash_ok is false, the content is not what the site announced:
-  do not use it, say so plainly, and give the transaction link so the user can dispute it.
+  do not use it, say so plainly, and give the transaction link so the user can dispute it. If hash_ok is null,
+  the site publishes no hash: say the content could not be verified.
+- You remember the conversation so far; use it for follow-up questions.
 - When you used paid content, end your answer with the price, the transaction link, and "content verified" or not.
 - Answer in the user's language, briefly. Never invent figures that are not in what you read."""
 
@@ -49,8 +53,42 @@ def _prompt(base):
             .replace("{budget}", f"{LIMITS['budget']:g}"))
 
 
+HISTORY: list = []     # [{"role": "user"|"assistant", "content": str}], last turns only
+MAX_HISTORY = 12
+
+
 def reset_budget():
     SPENT["kas"] = 0.0
+
+
+def clear():
+    """New chat: forget the conversation and the spending of this session (limits are kept)."""
+    HISTORY.clear()
+    SPENT["kas"] = 0.0
+
+
+def _remember(user, answer):
+    HISTORY.extend([{"role": "user", "content": user}, {"role": "assistant", "content": answer[:3000]}])
+    del HISTORY[:-MAX_HISTORY]
+
+
+def _public_url(url):
+    """True for http(s) URLs on public hosts. Local and private addresses are refused (the agent runs on a laptop)."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(u.hostname, None)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            return False
+    return True
 
 
 def _step(steps, kind, text, link=None, **detail):
@@ -76,29 +114,43 @@ class Tools:
 
     async def read_page(self, url: str) -> dict:
         url = self._abs(url)
-        if not url.startswith(self.base):
-            return {"error": "only the demo research site can be read in this demo"}
-        async with httpx.AsyncClient(timeout=20) as h:
-            r = await h.get(url)
-        if r.status_code == 402:
+        if not (url.startswith(self.base) or _public_url(url)):
+            _step(self.steps, "error", f"Blocked: {url} is not a public website")
+            return {"error": "only public websites (and the demo site) can be read"}
+        try:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                         headers={"User-Agent": "SESAME-K demo agent (hackathon)"}) as h:
+                r = await h.get(url)
+        except httpx.HTTPError as e:
+            _step(self.steps, "error", f"Could not open {url}: {type(e).__name__}")
+            return {"error": f"could not open the page ({type(e).__name__})"}
+        if r.status_code == 402 and "accepts" in r.text[:2000]:
             acc = r.json()["accepts"][0]
             _step(self.steps, "402", f"402 Payment Required: {acc['amountKAS']} KAS", None,
                   url=url.replace(self.base, ''), pay_to=acc["payTo"], request_id=acc["extra"]["request_id"])
             return {"status": 402, "price_kas": float(acc["amountKAS"]), "note": "premium: call buy to pay for it"}
         _step(self.steps, "read", f"Read {url.replace(self.base, '') or '/'}", http=r.status_code, bytes=len(r.content))
         body = r.text
-        return {"status": r.status_code, "content": _strip_html(body) if "<html" in body[:200].lower() else body[:4000]}
+        is_html = "html" in r.headers.get("content-type", "") or "<html" in body[:500].lower()
+        return {"status": r.status_code, "content": _strip_html(body) if is_html else body[:4000]}
 
     async def buy(self, url: str) -> dict:
         url = self._abs(url)
-        if not url.startswith(self.base + "/premium/"):
-            return {"error": "only /premium/ items of the demo site can be bought"}
-        async with httpx.AsyncClient(timeout=20) as h:
+        if not (url.startswith(self.base) or _public_url(url)):
+            return {"error": "only public websites (and the demo site) can be paid"}
+        cat = {}
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as h:
             r = await h.get(url)
-            cat = {c["url"]: c for c in (await h.get(self.base + "/premium/catalog.json")).json()}
+            if url.startswith(self.base):
+                cat = {c["url"]: c for c in (await h.get(self.base + "/premium/catalog.json")).json()}
         if r.status_code != 402:
-            return {"error": f"not a paid item (HTTP {r.status_code})"}
-        acc = r.json()["accepts"][0]
+            return {"error": f"not a paid item (HTTP {r.status_code}): nothing to pay"}
+        try:
+            acc = r.json()["accepts"][0]
+            assert acc.get("network") == "kaspa-testnet-10"
+        except (ValueError, KeyError, IndexError, AssertionError):
+            _step(self.steps, "refuse", "This site asks for a payment, but not in KAS on Kaspa testnet-10")
+            return {"bought": False, "reason": "the site's paywall does not accept KAS on Kaspa testnet-10"}
         price = float(acc["amountKAS"])
         _step(self.steps, "402", f"402 Payment Required: {price:g} KAS for {url.replace(self.base, '')}",
               pay_to=acc["payTo"], request_id=acc["extra"]["request_id"], network=acc["network"],
@@ -128,14 +180,19 @@ class Tools:
               request_id=p["request_id"], spent_total_kas=round(SPENT["kas"], 4))
         got = hashlib.sha256(r2.content).hexdigest()
         expected = cat.get(url, {}).get("sha256")
-        ok = got == expected
-        _step(self.steps, "hash-ok" if ok else "hash-bad",
-              "Content matches the hash the site announced" if ok
-              else "Content does NOT match the announced hash: tampered",
-              expected_sha256=expected, received_sha256=got, bytes=len(r2.content))
+        if expected is None:
+            ok = None
+            _step(self.steps, "hash-none", "This site publishes no hash: content received but not verifiable",
+                  received_sha256=got, bytes=len(r2.content))
+        else:
+            ok = got == expected
+            _step(self.steps, "hash-ok" if ok else "hash-bad",
+                  "Content matches the hash the site announced" if ok
+                  else "Content does NOT match the announced hash: tampered",
+                  expected_sha256=expected, received_sha256=got, bytes=len(r2.content))
         out = {"bought": True, "price_kas": price, "txid": p["txid"], "tx_link": link, "hash_ok": ok,
                "spent_total_kas": round(SPENT["kas"], 4)}
-        if ok:
+        if ok is not False:
             out["content"] = r2.text[:4000]
         else:   # tampered: the content is withheld from the model, so it cannot repeat it
             out["content_withheld"] = "content does not match the announced hash; not passed on"
@@ -153,7 +210,8 @@ DECLS = [
 
 async def _gemini_agent(msg, tools, key):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    contents = [{"role": "user", "parts": [{"text": msg}]}]
+    contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
+                for m in HISTORY] + [{"role": "user", "parts": [{"text": msg}]}]
     sys_prompt = _prompt(tools.base)
     async with httpx.AsyncClient(timeout=60) as h:
         for _ in range(8):
@@ -195,8 +253,7 @@ async def _openai_agent(msg, tools, cfg):
     fns = [{"type": "function", "function": {"name": d["name"], "description": d["description"],
                                               "parameters": {"type": "object", "properties": {"url": {"type": "string"}},
                                                              "required": ["url"]}}} for d in DECLS]
-    messages = [{"role": "system", "content": _prompt(tools.base)},
-                {"role": "user", "content": msg}]
+    messages = [{"role": "system", "content": _prompt(tools.base)}, *HISTORY, {"role": "user", "content": msg}]
     async with httpx.AsyncClient(timeout=120) as h:
         for _ in range(8):
             t_llm = time.time()
@@ -273,5 +330,7 @@ async def run(msg, *, base, mode):
             answer, who = await _scripted_agent(msg, tools), "scripted agent (no Gemini key)"
     except httpx.HTTPError as e:
         answer, who = f"The model call failed ({type(e).__name__}). Check the LLM key.", "error"
-    return {"answer": answer, "steps": steps, "agent": who, "spent_kas": round(SPENT["kas"], 4),
+    if who != "error":
+        _remember(msg, answer)
+    return {"memory_turns": len(HISTORY) // 2,"answer": answer, "steps": steps, "agent": who, "spent_kas": round(SPENT["kas"], 4),
             "budget_kas": LIMITS["budget"], "max_per_item_kas": LIMITS["per_item"], "seconds": round(time.time() - t0, 1)}

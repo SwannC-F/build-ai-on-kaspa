@@ -112,6 +112,14 @@ async def set_budget(request: Request):
     return {"budget_kas": limits["budget"], "max_per_item_kas": limits["per_item"]}
 
 
+@app.post("/api/clear")
+async def clear_chat():
+    """New chat: the agent forgets the conversation, spending restarts at 0, the site serves genuine reports."""
+    agent_mod.clear()
+    STATE["tamper"] = False
+    return {"ok": True}
+
+
 @app.post("/api/tamper")
 async def tamper(request: Request):
     STATE["tamper"] = bool((await request.json()).get("on"))

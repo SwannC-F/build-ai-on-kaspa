@@ -36,7 +36,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0
 .chip-s { font: 500 11px/1 var(--mono); padding: 5px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); opacity: 0; transition: opacity .25s; }
 .chip-s.on { opacity: 1; }
 .k-402 { color: var(--amber); } .k-pay, .k-paid { color: var(--cobalt); } .k-hash-ok { color: var(--mint); }
-.k-hash-bad, .k-refuse, .k-error { color: var(--red); } .k-llm { color: var(--violet); } .k-policy, .k-read { color: var(--muted); }
+.k-hash-bad, .k-refuse, .k-error { color: var(--red); } .k-hash-none { color: var(--amber); } .k-llm { color: var(--violet); } .k-policy, .k-read { color: var(--muted); }
 .working { font: 12px var(--mono); color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .working::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--cobalt); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -109,6 +109,7 @@ aside { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; backgro
         <button class="chip ask" data-q="Get me the Institutional Flows Outlook 2027.">② Over budget</button>
         <button class="chip warn" id="tamper">③ Tamper the site: off</button>
         <button class="chip" id="reset">Reset budget</button>
+        <button class="chip" id="newchat">New chat</button>
       </div>
       <form class="row" id="form">
         <input id="q" autocomplete="off" placeholder="Ask the agent…" aria-label="Message to the agent">
@@ -161,7 +162,7 @@ const log = $("log"), lines = $("lines");
 let tampered = false, stats = {pay: 0, unlocks: [], ref: 0, tamp: 0}, lastT = null, walletTs = 0;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const linkify = s => esc(s).replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>").replace(/^-{3,}$/gm, "").replace(/`([^`]+)`/g, "$1").replace(/\n{3,}/g, "\n\n").replace(/(https:\/\/explorer-tn10\.kaspa\.org\/txs\/[0-9a-f]{64})/g, '<a href="$1" target="_blank" rel="noopener">explorer ↗</a>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-const TAG = {"402": "402", pay: "PAY", paid: "PAID", "hash-ok": "HASH ✓", "hash-bad": "HASH ✗", refuse: "REFUSED", error: "ERROR", llm: "MODEL", policy: "POLICY", read: "READ"};
+const TAG = {"hash-none": "NO HASH", "402": "402", pay: "PAY", paid: "PAID", "hash-ok": "HASH ✓", "hash-bad": "HASH ✗", refuse: "REFUSED", error: "ERROR", llm: "MODEL", policy: "POLICY", read: "READ"};
 const hhmmss = t => new Date(t * 1000).toTimeString().slice(0, 8);
 function add(cls, html) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
 function logLine(s) {
@@ -249,6 +250,14 @@ async function setLimits(b, i) {
 }
 $("limits").addEventListener("submit", e => { e.preventDefault(); setLimits(parseFloat($("limBudget").value), parseFloat($("limItem").value)); });
 document.querySelectorAll(".pre").forEach(b => b.addEventListener("click", () => setLimits(parseFloat(b.dataset.b), parseFloat(b.dataset.i))));
+$("newchat").addEventListener("click", async () => {
+  await fetch("/api/clear", {method: "POST"});
+  tampered = false; $("tamper").textContent = "③ Tamper the site: off"; $("tamper").classList.remove("on");
+  log.innerHTML = '<div class="msg bot"><div class="who">agent</div>New conversation. I forgot what we said before; my budget starts again at 0 KAS spent.</div>';
+  lines.innerHTML = ""; lastT = null; stats = {pay: 0, unlocks: [], ref: 0, tamp: 0};
+  ["sPay", "sRef", "sTamp"].forEach(id => $(id).textContent = "0"); $("sUnlock").textContent = "–"; $("nLines").textContent = "0";
+  refreshWallet(); $("q").focus();
+});
 $("reset").addEventListener("click", async () => {
   await fetch("/api/reset", {method: "POST"}); tampered = false;
   $("tamper").textContent = "③ Tamper the site: off"; $("tamper").classList.remove("on");
