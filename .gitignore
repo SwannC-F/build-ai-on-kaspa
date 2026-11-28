@@ -6,3 +6,11 @@ __pycache__/
 .DS_Store
 build/
 target/
+.tmp/
+*.db
+.env.*
+!.env.example
+data/
+kaspa-js-sdk/
+*.key
+__pycache__/

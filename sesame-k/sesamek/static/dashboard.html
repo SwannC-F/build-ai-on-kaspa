@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SESAME-K</title>
+<style>
+:root{--bg:#0b1020;--card:#141b34;--fg:#e8ecf8;--mut:#8b95b8;--ok:#3ddc97;--bad:#ff6b6b;--acc:#49b6ff;--warn:#ffa94d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;padding:12px 16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+h1{font-size:18px;margin:0 8px 0 0}.badge{padding:3px 10px;border-radius:99px;font-weight:700;font-size:12px}
+.real{background:var(--ok);color:#052}.mock{background:var(--warn);color:#310}
+.stat{color:var(--mut)}.stat b{color:var(--fg)}
+button{background:var(--acc);color:#012;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+button.alt{background:#2a3566;color:var(--fg)}button.on{background:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border-radius:12px;padding:12px;min-height:120px;overflow:hidden}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.row{border-top:1px solid #222b50;padding:6px 0;font-size:12.5px;word-break:break-word}
+.tx{color:var(--acc);text-decoration:none;font-family:monospace}.mut{color:var(--mut)}
+.BUY{color:var(--ok)}.SELL{color:var(--bad)}.HOLD{color:var(--mut)}
+.lat{font-family:monospace;color:var(--warn)}svg{width:100%;height:120px}
+</style></head><body>
+<header><h1>SESAME-K</h1><a href="/site/" style="color:#7ee0c3;margin:0 12px">Site Kaspa &rarr;</a><span id="mode" class="badge mock">...</span>
+<span class="stat">solde <b id="bal">-</b> KAS</span><span class="stat">dépensé <b id="spent">-</b> KAS</span>
+<span class="stat">prix <b id="price">-</b></span><span class="stat">LLM <b id="llm">-</b></span>
+<span class="stat">dernier paiement&rarr;accès <b id="lat" class="lat">-</b></span>
+<button onclick="post('/api/agent/step')">Étape</button>
+<button id="autoBtn" class="alt" onclick="toggleAuto()">Auto : non</button>
+<button class="alt" onclick="post('/api/agent/burst',{n:5})">Rafale x5</button>
+<button class="alt" onclick="post('/api/anchor')">Ancrer la racine d'audit</button>
+<button id="briefBtn" onclick="killer()">Brief (0,25 KAS)</button></header>
+<div id="kd" class="card" style="margin-bottom:12px;display:none"></div>
+<div class="grid">
+<div class="card"><h2>Paiements (402 &rarr; Kaspa)</h2><div id="pay"></div></div>
+<div class="card"><h2>Décisions</h2><div id="dec"></div></div>
+<div class="card"><h2>PnL papier</h2><div id="pnl" class="mut"></div><svg id="chart" viewBox="0 0 300 120" preserveAspectRatio="none"></svg></div>
+<div class="card"><h2>Ancrages (racines merkle on-chain)</h2><div id="anc"></div></div>
+<div class="card"><h2>Actualités + sentiment</h2><div id="sent" class="mut"></div><div id="news"></div></div>
+<div class="card"><h2>Alertes baleines (watchlist)</h2><div id="whl"></div></div>
+<div class="card"><h2>Pouls de la chaîne</h2><div id="chn" class="mut"></div></div>
+<div class="card"><h2 id="bth">Backtest : jambe momentum seule vs buy-and-hold</h2><svg id="bt" viewBox="0 0 300 120" preserveAspectRatio="none"></svg><div id="btn" class="mut"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);let auto=false;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const short=t=>t.slice(0,10)+'...'+t.slice(-6);
+const link=(t,u)=>u?`<a class="tx" target="_blank" rel="noopener" href="${esc(u)}">${esc(short(t))}</a>`:`<span class="tx">${esc(short(t))}</span> <span class="mut" title="Mode mock : aucune transaction réelle">(mock) &middot; explorateur TN10 (testnet seulement)</span>`;
+function adm(){const h={'content-type':'application/json'};try{const t=sessionStorage.getItem('sk_admin');if(t)h['X-Admin-Token']=t}catch(e){}return h}
+async function apost(p,b){let r=await fetch(p,{method:'POST',headers:adm(),body:JSON.stringify(b||{})});
+ if(r.status===401||r.status===403){const t=prompt('Jeton admin (ADMIN_TOKEN du .env)');if(t){try{sessionStorage.setItem('sk_admin',t)}catch(e){}r=await fetch(p,{method:'POST',headers:adm(),body:JSON.stringify(b||{})})}}
+ return r}
+async function post(p,b){const r=await apost(p,b);return r.json().catch(()=>({}))}
+async function toggleAuto(){auto=!auto;await post('/api/agent/auto',{on:auto});paintAuto()}
+function paintAuto(){const b=$('autoBtn');b.textContent='Auto : '+(auto?'oui':'non');b.className=auto?'on':'alt'}
+function chart(c){const s=$('chart');if(!c||c.length<2){s.innerHTML='';return}
+ const v=c.map(x=>x.equity),n=c.map(x=>x.net),lo=Math.min(...v,...n),hi=Math.max(...v,...n)||1,sp=(hi-lo)||1;
+ const pt=a=>a.map((y,i)=>`${i*300/(a.length-1)},${115-(y-lo)/sp*110}`).join(' ');
+ s.innerHTML=`<polyline fill="none" stroke="#49b6ff" stroke-width="2" points="${pt(v)}"/><polyline fill="none" stroke="#3ddc97" stroke-width="2" stroke-dasharray="4 3" points="${pt(n)}"/>`}
+async function verify(id,el){el.textContent='...';const r=await (await fetch('/api/verify/'+id)).json();
+ const local=r.recomputed_hash&&r.stored_hash&&r.recomputed_hash===r.stored_hash;
+ el.innerHTML=r.pending?'<b style="color:var(--mut)">en attente d\'indexation</b> <span class="mut">(ancrage non encore visible, réessayez)</span>':r.match&&r.anchored?'<b style="color:var(--ok)">MATCH on-chain</b>':r.anchored===false&&(r.match||local)?'<b style="color:var(--mut)">MATCH (local, pas encore ancré)</b>':r.match?'<b style="color:var(--ok)">MATCH</b>':'<b style="color:var(--bad)">PAS DE MATCH</b> <span class="mut">'+esc(r.reason||'')+'</span>'}
+async function refresh(){try{const s=await (await fetch('/api/state')).json();
+ const m=$('mode');m.textContent=s.mode==='real'?'REAL TN10':'MOCK';m.className='badge '+(s.mode==='real'?'real':'mock');
+ $('bal').textContent=s.balance_kas.toFixed(2);$('spent').textContent=s.spent_kas.toFixed(2);$('price').textContent=s.price.toFixed(5);
+ $('llm').textContent=s.llm_provider;auto=s.auto;paintAuto();
+ $('pay').innerHTML=s.payments.map(p=>`<div class="row">${esc(p.resource)} ${(p.sompi/1e8).toFixed(2)} KAS ${link(p.txid,p.mode==='testnet'?'https://explorer-tn10.kaspa.org/txs/'+p.txid:null)} <span class="lat">${p.latency_ms}ms</span> <span class="mut">${p.accepted?'confirmé':'mempool'}</span></div>`).join('')||'<span class="mut">aucun paiement</span>';
+ $('dec').innerHTML=s.decisions.map(d=>`<div class="row"><b class="${d.action}">${d.action}</b> @${d.price.toFixed(5)} <span class="mut">${esc(d.reason_code)}</span> achetés :${d.signals_bought.map(x=>x.name).join(',')||'none'}<br><span class="mut">${esc(d.llm.explanation)}</span><br><span class="mut">[${esc(d.llm.explain_provider)}] ${d.batch_id?'lot #'+d.batch_id:'non ancré'}</span> <a href="#" onclick="verify('${d.id}',this);return false">Vérifier le hash</a></div>`).join('')||'<span class="mut">aucune décision</span>';
+ const p=s.pnl;$('pnl').innerHTML=`équité <b>${p.equity.toFixed(2)}</b> USDT, brut ${p.pnl_gross.toFixed(2)}, net du coût des signaux <b>${p.pnl_net.toFixed(2)}</b>, trades ${p.trades}, gain ${p.win_rate==null?'-':(p.win_rate*100).toFixed(0)+'%'}`;chart(s.curve);
+ $('anc').innerHTML=s.batches.map(b=>`<div class="row">#${b.id} racine ${esc(b.root.slice(0,16))}... ${link(b.txid,b.url)}</div>`).join('')||'<span class="mut">aucun ancrage</span>'}catch(e){}}
+let seen=0;function sse(){const es=new EventSource('/api/stream?since='+seen);es.onmessage=e=>{const ev=JSON.parse(e.data);seen=ev.i+1;
+ if(ev.kind==='paid_call')$('lat').textContent=ev.data.unlock_ms+' ms';refresh()};es.onerror=()=>{es.close();setTimeout(sse,2000)}}
+
+function line(a,lo,sp,col,dash){return `<polyline fill="none" stroke="${col}" stroke-width="2" ${dash?'stroke-dasharray="4 3"':''} points="${a.map((y,i)=>`${i*300/Math.max(1,a.length-1)},${115-(y-lo)/sp*110}`).join(' ')}"/>`}
+function ago(ts){const d=Math.max(0,Date.now()/1000-ts);return d<3600?Math.round(d/60)+'m':d<86400?Math.round(d/3600)+'h':Math.round(d/86400)+'d'}
+async function killer(){const b=$('briefBtn'),k=$('kd');b.disabled=true;k.style.display='block';k.innerHTML='<span class="mut">titre -> 402 -> paiement -> vérification -> signal ...</span>';
+ try{const r=await post('/api/demo/killer');if(r.error){k.innerHTML='<span style="color:var(--bad)">'+esc(r.error)+'</span>';b.disabled=false;return}const p=r.pay||{},s=r.brief_summary||{};
+  k.innerHTML=`<h2>Démo killer</h2><div class="row">Titre : <b>${esc(s.headline||'')}</b></div><div class="row">402 &rarr; payé ${(p.sompi/1e8).toFixed(2)} KAS ${link(p.txid,p.url)} <span class="lat">accès ${p.unlock_ms}ms, total ${r.total_ms}ms</span></div><div class="row">Sentiment <b>${esc(s.sentiment)}</b> ${(+s.score).toFixed(2)} (conf ${(+s.confidence_sentiment||0).toFixed(2)}, effectif ${(+s.effective_sentiment).toFixed(2)}) &rarr; fusionné <b class="${s.signal}">${esc(s.signal)}</b> (conf ${(+s.confidence).toFixed(2)}) &rarr; papier <b class="${r.decision.action}">${esc(r.decision.action)}</b></div><div class="row mut">${esc(r.decision.llm.explanation)}</div>`;
+  $('lat').textContent=p.unlock_ms+' ms'}catch(e){k.innerHTML='<span style="color:var(--bad)">démo en échec</span>'}
+ b.disabled=false;refresh();intel()}
+async function intel(){try{const i=await (await fetch('/api/intel')).json();const s=i.sentiment;
+ $('sent').innerHTML=s?`Données ${i.mode.toUpperCase()}. Agrégat <b class="${s.label==='BULLISH'?'BUY':s.label==='BEARISH'?'SELL':'HOLD'}">${esc(s.label)}</b> ${s.score.toFixed(2)} (conf ${s.confidence.toFixed(2)}, effectif score*conf ${(s.score*s.confidence).toFixed(2)}), catalyseur ${esc(s.catalyst)}`:'';
+ $('news').innerHTML=i.timeline.map(n=>`<div class="row"><span class="mut">${ago(n.ts)} ${esc(n.source)}</span> <b class="${n.score>0.05?'BUY':n.score<-0.05?'SELL':'HOLD'}">${n.score>=0?'+':''}${n.score.toFixed(2)}</b> ${n.url&&n.source!=='demo-mock'?`<a class="tx" target="_blank" rel="noopener" href="${esc(n.url)}">${esc(n.title)}</a>`:`<span>${esc(n.title)}</span> <span class="mut">[démo]</span>`}</div>`).join('')||'<span class="mut">aucune actualité</span>';
+ $('whl').innerHTML=i.whales.map(w=>`<div class="row"><b class="${w.direction==='in'?'BUY':'SELL'}">${w.direction.toUpperCase()}</b> ${w.amount_kas.toLocaleString()} KAS <span class="mut">${esc(w.label||'')} ${esc(w.address.slice(0,16))}... ${ago(w.ts)}</span></div>`).join('')||'<span class="mut">aucun événement baleine</span>';
+ const c=i.chain;$('chn').innerHTML=c?`hashrate <b>${(c.hashrate/1e18).toFixed(2)} EH/s</b> &middot; DAA <b>${c.daa_score}</b> &middot; fee <b>${c.fee_estimate}</b> sompi/g &middot; prix <b>$${c.price.toFixed(5)}</b><br>${esc(c.network)}`:'';
+}catch(e){}}
+async function bt(){try{const b=await (await fetch('/api/backtest')).json();if(!b.report){$('btn').textContent=b.error||'n/a';return}
+ const e=b.report.equity_curve.map(x=>x.equity),h=b.report.buy_hold_curve.map(x=>x.equity),lo=Math.min(...e,...h),sp=(Math.max(...e,...h)-lo)||1;
+ $('bt').innerHTML=line(h,lo,sp,'#8b95b8',1)+line(e,lo,sp,'#49b6ff');
+ const d=(b.report.period||{}).days;$('bth').textContent='Backtest sur '+(d||'?')+' jours : jambe momentum seule vs buy-and-hold';
+ $('btn').innerHTML=`${d||'?'} jours, ${b.candles||e.length} bougies. Jambe momentum seule (sentiment=0, on-chain=0 dans l'historique), frais+slippage, non réglée : <b>${(b.report.total_return*100).toFixed(1)}%</b> (gris pointillé : buy-and-hold <b>${(b.buy_hold_return*100).toFixed(1)}%</b>), Sharpe ${b.report.sharpe}, DD max ${(b.report.max_dd*100).toFixed(0)}%. ${esc(b.note)}`}catch(e){}}
+refresh();sse();intel();bt();setInterval(refresh,5000);setInterval(intel,15000);
+</script></body></html>

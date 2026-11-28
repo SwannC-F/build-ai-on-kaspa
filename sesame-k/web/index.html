@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SESAME-K x Kaspa</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="top">
+  <h1>SESAME-K <span class="mut">x Kaspa</span></h1>
+  <span id="modeBadge" class="badge mock">...</span>
+  <span class="badge net">testnet-10 uniquement</span>
+  <span class="badge paper">trading papier</span>
+  <label class="tok" title="Jeton admin (ADMIN_TOKEN). Gardé dans sessionStorage uniquement, jamais écrit sur disque ni envoyé ailleurs que vers ce serveur.">
+    jeton admin <input id="adminTok" type="password" autocomplete="off" placeholder="X-Admin-Token">
+  </label>
+</header>
+<nav id="tabs" role="tablist">
+  <button data-tab="home" class="on">Accueil</button>
+  <button data-tab="network">Réseau Kaspa</button>
+  <button data-tab="wallet">Portefeuille</button>
+  <button data-tab="market">Marché des signaux</button>
+  <button data-tab="agent">Agent IA</button>
+  <button data-tab="track">Track record</button>
+</nav>
+
+<main>
+<section id="tab-home" class="tab on">
+  <div class="hero card">
+    <h2>Un agent IA qui paie chaque signal en Kaspa, et prouve qu'il n'a pas triché</h2>
+    <p>SESAME-K est un agent de trading <b>papier</b>. À chaque cycle, il décide quels signaux de marché valent leur prix, les <b>achète par micropaiement Kaspa</b>
+    (HTTP 402, style x402, <b>testnet-10</b>), prend sa décision, puis <b>ancre sur la chaîne</b> la racine merkle de ses décisions (32 octets). N'importe qui peut ensuite vérifier le track record.</p>
+    <div class="kpis">
+      <div class="kpi"><span class="k">DAA score</span><b id="hDaa">-</b></div>
+      <div class="kpi"><span class="k">Blocs / seconde</span><b id="hBps">-</b></div>
+      <div class="kpi"><span class="k">Source</span><b id="hSrc">-</b></div>
+    </div>
+  </div>
+  <h3 class="sec">Pourquoi Kaspa est indispensable</h3>
+  <div class="grid4">
+    <div class="card why"><div class="n">1</div><h4>Paiement par appel</h4><p>Un signal coûte quelques dixièmes de KAS (environ un demi-centime). Ce modèle n'est viable qu'avec des blocs à ~10 par seconde : le paiement est visible et l'accès débloqué en quelques secondes, avec des frais négligeables.</p></div>
+    <div class="card why"><div class="n">2</div><h4>Preuve que l'IA n'a pas triché</h4><p>La racine merkle du journal de décisions est ancrée dans une transaction (payload <code>SK1</code> + racine). Modifier un seul trade après coup change la racine : le verdict passe de VALID à TAMPERED.</p></div>
+    <div class="card why"><div class="n">3</div><h4>Données du réseau = features de l'IA</h4><p>Le DAA score, le rythme de blocs, les frais et le hashrate Kaspa alimentent la décision, au même titre que le prix. Lecture seule sur le mainnet pour les données, jamais d'envoi.</p></div>
+    <div class="card why"><div class="n">4</div><h4>Identité = adresse Kaspa</h4><p>L'agent est identifié par son adresse (<code>kaspatest:</code>). Elle signe ses paiements et ses ancrages ; sa réputation est l'historique vérifiable attaché à cette adresse.</p></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3 class="sec" style="margin-top:0">Carte agent</h3>
+    <div id="agentCard" class="mut">chargement de /.well-known/agent.json ...</div>
+  </div>
+  <p class="mut small">Signaux de marché = données publiques (mainnet, lecture seule). Paiements et ancrages = testnet-10. Aucune clé privée n'est jamais présente dans cette page.</p>
+</section>
+
+<section id="tab-network" class="tab">
+  <div class="card">
+    <div class="row between"><h2>Réseau Kaspa en direct</h2><span id="netSrc" class="badge mock">...</span></div>
+    <p id="netNote" class="mut small"></p>
+    <div class="kpis">
+      <div class="kpi"><span class="k">DAA score</span><b id="nDaa">-</b></div>
+      <div class="kpi"><span class="k">Blocs / s (mesuré)</span><b id="nBps">-</b></div>
+      <div class="kpi"><span class="k">Frais priorité (sompi/gramme)</span><b id="nFeeP">-</b></div>
+      <div class="kpi"><span class="k">Frais normal</span><b id="nFeeN">-</b></div>
+      <div class="kpi"><span class="k">Hashrate</span><b id="nHash">-</b></div>
+      <div class="kpi"><span class="k">Nœud</span><b id="nNode" class="small">-</b></div>
+    </div>
+    <svg id="bpsChart" viewBox="0 0 300 80" preserveAspectRatio="none" class="chart"></svg>
+    <p class="mut small">Connexion directe : SDK WASM officiel Kaspa v2.1.0 chargé localement, Resolver testnet-10, lecture seule (aucune clé, aucun envoi). Repli : <code>/api/kaspa/features</code> (REST mainnet via le serveur, lecture seule).</p>
+  </div>
+  <div class="card" id="featCard" style="margin-top:12px"><h2>Features réseau vues par l'IA</h2><div id="featBody" class="mut">-</div></div>
+</section>
+
+<section id="tab-wallet" class="tab">
+  <div class="card">
+    <h2>Portefeuille (testnet-10)</h2>
+    <p class="warn small">Cette page n'a accès à aucune clé privée. Elle n'affiche que des adresses publiques et des soldes.</p>
+    <div class="addr"><span class="k">Agent (paie)</span><code id="wAgent">-</code><button class="alt" data-copy="wAgent">Copier</button> <a id="wAgentLink" class="tx" target="_blank" rel="noopener"></a></div>
+    <div class="addr"><span class="k">Serveur (encaisse)</span><code id="wServer">-</code><button class="alt" data-copy="wServer">Copier</button> <a id="wServerLink" class="tx" target="_blank" rel="noopener"></a></div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">Solde agent (KAS)</span><b id="wBal">-</b></div>
+      <div class="kpi"><span class="k">Solde serveur (KAS)</span><b id="wBalS">-</b></div>
+      <div class="kpi"><span class="k">UTXO agent</span><b id="wUtxoN">-</b></div>
+      <div class="kpi"><span class="k">Source solde</span><b id="wSrc" class="small">-</b></div>
+    </div>
+    <p>Solde nul ? Financer l'adresse de l'agent avec le faucet testnet-10 :
+      <a class="tx" target="_blank" rel="noopener" href="https://faucet-tn10.kaspanet.io/">https://faucet-tn10.kaspanet.io/</a>
+      </p>
+    <button id="wRefresh" class="alt">Rafraîchir</button>
+  </div>
+  <div class="card" style="margin-top:12px"><h2>UTXO de l'agent</h2><div id="wUtxos" class="mut">-</div></div>
+</section>
+
+<section id="tab-market" class="tab">
+  <div class="card">
+    <h2>Marché des signaux (x402 sur Kaspa)</h2>
+
+    <div class="banner mockOnly">Mode MOCK : aucune transaction réelle (chaîne simulée en mémoire, même code de vérification). Les liens explorateur n'apparaissent qu'en mode testnet.</div>
+    <div class="banner warnb tokHint" style="display:none">Jeton admin requis : collez-le dans le champ « jeton admin » en haut de page. <button class="alt tokFocus">Aller au champ</button></div>
+    <p class="mut small">Chaque achat suit : <b>402</b> (le serveur donne le prix et l'adresse) &rarr; <b>paiement</b> (transaction testnet-10 avec le request_id en payload) &rarr; <b>vérification</b> (le serveur contrôle la transaction) &rarr; <b>signal</b>. L'achat dépense des KAS de testnet (mock : fictifs) et demande le jeton admin.</p>
+    <div id="menu" class="mut">chargement du menu ...</div>
+  </div>
+  <div class="card" id="flowCard" style="margin-top:12px;display:none">
+    <h2 id="flowTitle">Flux x402</h2>
+    <ol id="flow" class="flow"></ol>
+    <div id="flowOut"></div>
+  </div>
+</section>
+
+<section id="tab-agent" class="tab">
+  <div class="card">
+    <h2>Agent IA</h2>
+    <div class="banner mockOnly">Mode MOCK : aucune transaction réelle (chaîne simulée en mémoire, même code de vérification). Les liens explorateur n'apparaissent qu'en mode testnet.</div>
+    <div class="banner warnb tokHint" style="display:none">Jeton admin requis : collez-le dans le champ « jeton admin » en haut de page. <button class="alt tokFocus">Aller au champ</button></div>
+    <div class="row wrap">
+      <button id="aStep">Exécuter une étape</button>
+      <button id="aKiller">Démo killer (brief 0,25 KAS)</button>
+      <button id="aBurst" class="alt">Rafale x5</button>
+      <button id="aAuto" class="alt">Auto : non</button>
+      <button id="aAnchor" class="alt">Ancrer la racine</button>
+    </div>
+    <p class="mut small">Trading papier uniquement. <span id="aAutoSt"></span></p>
+    <div id="aOut" class="out">-</div>
+    <h3 class="sec">Courbe PnL : équité brute (bleu) vs nette du coût des signaux (vert, pointillé)</h3>
+    <svg id="aCurve" viewBox="0 0 300 80" preserveAspectRatio="none" class="chart"></svg>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><h2>MCP</h2><div id="mcpSt" class="mut">-</div></div>
+    <div class="card"><h2>Google ADK</h2><div id="adkSt" class="mut">-</div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Dernières décisions</h2><div id="aDec" class="mut">-</div></div>
+</section>
+
+<section id="tab-track" class="tab">
+  <div class="card">
+    <h2>Track record vérifiable</h2>
+    <div class="row wrap">
+      <button id="tVerify">Lancer la vérification</button>
+      <button id="tPrep" class="alt">Préparer la démo (étape + ancrage)</button>
+      <button id="tTamper" class="alt">Démo de falsification</button>
+    </div>
+    <p class="mut small">Le serveur recalcule la racine merkle du journal et la compare au payload <code>SK1</code> de la transaction d'ancrage. La démo de falsification modifie un trade dans une copie en mémoire : le vrai journal n'est jamais touché.</p>
+    <div class="kpis" id="tStats"></div>
+    <div id="tTamperOut"></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Lots ancrés</h2><div id="tBatches" class="mut">-</div></div>
+</section>
+</main>
+<footer class="mut small">SESAME-K : testnet-10 uniquement, trading papier, aucune clé privée dans le navigateur. Motif d'URL de l'explorateur testnet et du faucet : non vérifié sur une transaction réelle.</footer>
+<script type="module" src="app.js"></script>
+</body></html>

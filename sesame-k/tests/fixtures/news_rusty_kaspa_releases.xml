@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/kaspanet/rusty-kaspa/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/kaspanet/rusty-kaspa/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/kaspanet/rusty-kaspa/releases.atom"/>
+  <title>Release notes from rusty-kaspa</title>
+  <updated>2026-09-22T13:50:54Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/514979191/v2.1.0</id>
+    <updated>2026-09-22T14:34:15Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/kaspanet/rusty-kaspa/releases/tag/v2.1.0"/>
+    <title>Rusty Kaspa v2.1.0</title>
+    <content type="html">&lt;p&gt;Kaspa v2.1.0 is a feature, security, and maintenance release introducing P2P Protocol Version 11 with chunked Initial Block Download (IBD), network and P2P transport hardening, Stratum bridge hardening and performance enhancements, extraction of the standalone ZK SDK crate (&lt;code&gt;kaspa-txscript-zk-sdk&lt;/code&gt;), an extensive workspace-wide arithmetic safety audit, and post-Toccata consensus streamlining.&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2&gt;Highlights&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;P2P Protocol Version 11 &amp;amp; Chunked IBD&lt;/strong&gt;: Large IBD payloads (Pruning Point Proofs, headers, and trusted data) are now streamed in 20 MiB chunks, avoiding message-framing bottlenecks and timeouts during node sync. Protocol 11 maintains full backwards compatibility with Protocol 10 peers.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;P2P &amp;amp; Transport Hardening&lt;/strong&gt;: Lowered &lt;code&gt;P2P_MAX_MESSAGE_SIZE&lt;/code&gt; from 1 GB to 256 MB, enforced wire-level transaction and block limits (2 MB maximum block size), added immediate rejection of banned inbound peers, and bounded compressed parent counts (&lt;code&gt;MAX_UNCOMPRESSED_PARENTS&lt;/code&gt;) against hashing DoS vectors.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Stratum Bridge Hardening&lt;/strong&gt;: Patched a static asset path-traversal vulnerability in the web dashboard, eliminated &lt;code&gt;CLOSE_WAIT&lt;/code&gt; socket leaks with per-connection worker tasks and explicit &lt;code&gt;Connection: close&lt;/code&gt; headers, and bounded Prometheus metric cardinality on &lt;code&gt;/metrics&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Standalone ZK SDK (&lt;code&gt;kaspa-txscript-zk-sdk&lt;/code&gt;)&lt;/strong&gt;: Extracted RISC Zero Groth16 and STARK proof script-generation logic into a dedicated crate with dynamic/static image ID support, control proof length bounds, and Windows build fixes.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Workspace-Wide Arithmetic Overflow Audit&lt;/strong&gt;: Enforced &lt;code&gt;clippy::arithmetic_side_effects&lt;/code&gt; across production crates under a formal policy documented in &lt;code&gt;docs/ARITH-SAFETY.md&lt;/code&gt;, hardening counters, retry loops, and arithmetic operations across the node.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Node &amp;amp; Library Bug Fixes&lt;/strong&gt;: Added safe Borsh address decoding without panicking on invalid payload lengths, corrected output count reporting in txscript errors, and fixed constant-time private key equality in &lt;code&gt;kaspa-bip32&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr&gt;
+&lt;h2&gt;Detailed Changes&lt;/h2&gt;
+&lt;h3&gt;P2P Protocol &amp;amp; Sync (Protocol v11)&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Chunked IBD Streaming (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1136&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1136/hovercard&quot;&gt;#1136&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Introduced Protocol Version 11 while negotiating Protocol 10 with older peers.&lt;/li&gt;
+&lt;li&gt;Large IBD payloads are split into 20 MiB chunks:
+&lt;ul&gt;
+&lt;li&gt;Pruning Point Proof chunks via &lt;code&gt;PruningPointProofChunkMessage&lt;/code&gt; and &lt;code&gt;PruningPointProofChunksEndMessage&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Headers chunking during sync.&lt;/li&gt;
+&lt;li&gt;Trusted data chunks via &lt;code&gt;TrustedDataChunkMessage&lt;/code&gt; and &lt;code&gt;TrustedDataChunksEndMessage&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;Added an overall 1 GiB safety limit and total transfer timeouts with progress logging.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;P2P Wire Limits &amp;amp; Safety (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1138&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1138/hovercard&quot;&gt;#1138&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Lowered &lt;code&gt;P2P_MAX_MESSAGE_SIZE&lt;/code&gt; in the connection handler from 1 GB to 256 MB.&lt;/li&gt;
+&lt;li&gt;Enforced pre-validation P2P size limits on transaction messages and block messages (wire block capped at 2 MB).&lt;/li&gt;
+&lt;li&gt;Banned inbound connections are now rejected immediately during initial connection setup.&lt;/li&gt;
+&lt;li&gt;Verified that relay blocks triggering IBD are not processed as trusted data.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Consensus &amp;amp; Pruning Proofs&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Tightened Parent Bounds&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Bounded cumulative uncompressed parent count across all levels in &lt;code&gt;CompressedParents&lt;/code&gt; to &lt;code&gt;MAX_UNCOMPRESSED_PARENTS = 255 * 2048&lt;/code&gt;, returning &lt;code&gt;CompressedParentsError::SizeExceeded&lt;/code&gt; on malformed headers.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Pruning Proof Invariants&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Strictly enforce during pruning proof validation that proof headers without parents must be genesis; non-genesis parentless headers return &lt;code&gt;PruningImportError::NonGenesisParentlessHeader&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Post-Toccata Consensus Streamlining (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1082&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1082/hovercard&quot;&gt;#1082&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1083&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1083/hovercard&quot;&gt;#1083&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1084&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1084/hovercard&quot;&gt;#1084&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1086&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1086/hovercard&quot;&gt;#1086&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1087&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1087/hovercard&quot;&gt;#1087&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1089&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1089/hovercard&quot;&gt;#1089&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1101&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1101/hovercard&quot;&gt;#1101&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Collapsed activation branches into unconditional post-Toccata logic across consensus, mempool, and P2P layers.&lt;/li&gt;
+&lt;li&gt;Consolidated &lt;code&gt;BLOCK_VERSION&lt;/code&gt; to 2 (removed &lt;code&gt;TOCCATA_BLOCK_VERSION&lt;/code&gt; and transitional params).&lt;/li&gt;
+&lt;li&gt;Replaced legacy sigops accounting with script units, making covenant script verification unconditional.&lt;/li&gt;
+&lt;li&gt;Bound PSKT extraction by input committed script units.&lt;/li&gt;
+&lt;li&gt;Activated Toccata on devnet and refreshed DAG fixtures.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Stratum Bridge&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Web Dashboard Security &amp;amp; Concurrency (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1079&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1079/hovercard&quot;&gt;#1079&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1138&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1138/hovercard&quot;&gt;#1138&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Fixed path traversal in web dashboard static asset serving by rejecting non-normal path components and asserting canonicalized paths stay within the static root directory.&lt;/li&gt;
+&lt;li&gt;Handled incoming HTTP requests in dedicated worker tasks with a 10-second read timeout and explicit &lt;code&gt;Connection: close&lt;/code&gt; headers to prevent socket exhaustion and &lt;code&gt;CLOSE_WAIT&lt;/code&gt; accumulation.&lt;/li&gt;
+&lt;li&gt;Bounded Prometheus cardinality on &lt;code&gt;/metrics&lt;/code&gt; by stripping ephemeral ports from client IPs, unifying worker/miner labels, and introducing an eviction ring (512 blocks) for the mined blocks gauge.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;ZK SDK &amp;amp; Covenants&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Standalone ZK SDK (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/953&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/953/hovercard&quot;&gt;#953&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Extracted ZK-to-script and proof tooling into the dedicated &lt;code&gt;kaspa-txscript-zk-sdk&lt;/code&gt; crate.&lt;/li&gt;
+&lt;li&gt;Added support for Groth16 verifier generation with static or dynamic image IDs via &lt;code&gt;append_r0_groth16_verifier&lt;/code&gt; and &lt;code&gt;append_r0_groth16_verifier_with_image_id&lt;/code&gt; (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1067&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1067/hovercard&quot;&gt;#1067&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Bounded Poseidon2 control inclusion proofs to guard against oversized proof verification.&lt;/li&gt;
+&lt;li&gt;Pinned &lt;code&gt;risc0-zkvm-platform&lt;/code&gt; and resolved Windows link issues via &lt;code&gt;risc0-export-syscall&lt;/code&gt; (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1064&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1064/hovercard&quot;&gt;#1064&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1071&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1071/hovercard&quot;&gt;#1071&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Mempool &amp;amp; Mining&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Coinbase Mempool Rejection (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1137&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1137/hovercard&quot;&gt;#1137&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Explicitly reject coinbase transactions submitted to the mempool with &lt;code&gt;RuleError::RejectCoinbase&lt;/code&gt; during validation, even if non-standard transactions are enabled.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Relay Fee Calculation&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Used &lt;code&gt;saturating_mul&lt;/code&gt; in minimum required transaction relay fee calculations to prevent integer overflow on extreme mass transactions.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Workspace Arithmetic Safety Audit&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Overflow Prevention Policy (&lt;code&gt;docs/ARITH-SAFETY.md&lt;/code&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Enabled &lt;code&gt;clippy::arithmetic_side_effects&lt;/code&gt; across production crates and standardized invariant annotations.&lt;/li&gt;
+&lt;li&gt;Fixed connection handler retry loop counter overflow.&lt;/li&gt;
+&lt;li&gt;Hardened registration rollbacks and widened reference counting to &lt;code&gt;u64&lt;/code&gt; in the notification address tracker.&lt;/li&gt;
+&lt;li&gt;Applied &lt;code&gt;saturating_sub&lt;/code&gt; to peer handshake timestamp offset calculations.&lt;/li&gt;
+&lt;li&gt;Used proper integer types and bounds in mempool topological sorting routines.&lt;/li&gt;
+&lt;li&gt;Corrected file descriptor subtraction casting during node startup.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Wallets, RPC &amp;amp; SDK Fixes&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;BIP-32 Key Equality (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1072&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1072/hovercard&quot;&gt;#1072&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;In &lt;code&gt;kaspa-bip32&lt;/code&gt;, fixed &lt;code&gt;ExtendedPrivateKey::ct_eq&lt;/code&gt; where private key byte comparison was incorrectly checking &lt;code&gt;self&lt;/code&gt; against &lt;code&gt;self&lt;/code&gt; rather than &lt;code&gt;other&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Txscript Error Reporting (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1096&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1096/hovercard&quot;&gt;#1096&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Corrected &lt;code&gt;TxScriptError::InvalidOutputIndex&lt;/code&gt; in output inspection opcodes to report output counts rather than input counts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RPC Conversions (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1056&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1056/hovercard&quot;&gt;#1056&lt;/a&gt;, &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1138&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1138/hovercard&quot;&gt;#1138&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Preserved the covenant field when converting optional transaction outputs in &lt;code&gt;vspcv2&lt;/code&gt; RPC flows.&lt;/li&gt;
+&lt;li&gt;Enforced checked integer conversions in gRPC optional header and transaction decoders (&lt;code&gt;RpcOptionalHeader&lt;/code&gt;, &lt;code&gt;RpcOptionalTransaction&lt;/code&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Wasm SDK (&lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/pull/1085&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/kaspanet/rusty-kaspa/pull/1085/hovercard&quot;&gt;#1085&lt;/a&gt;)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;Corrected sighash type mapping for &lt;code&gt;SighashType::AllAnyOneCanPay&lt;/code&gt; to set both &lt;code&gt;SIG_HASH_ALL&lt;/code&gt; and &lt;code&gt;SIG_HASH_ANY_ONE_CAN_PAY&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Upgrade Recommendation&lt;/h2&gt;
+&lt;p&gt;All node, mining, and infrastructure operators across mainnet and testnets are strongly encouraged to upgrade to Kaspa v2.1.0.&lt;/p&gt;
+&lt;p&gt;This release reflects ongoing focus on proactive defense-in-depth, introducing systematic security hardening and stricter validation bounds across the P2P transport layer, synchronization flows, and node&lt;br&gt;
+subsystem boundaries. Together with a comprehensive audit enforcing strict arithmetic safety invariants and the rollout of Protocol Version 11 chunked sync, these structural safeguards significantly&lt;br&gt;
+strengthen node resilience and provide higher confidence in the overall security.&lt;/p&gt;</content>
+    <author>
+      <name>someone235</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/784957?s=60&amp;v=4"/>
+  </entry><entry>
+    <id>tag:github.com,2008:Repository/514979191/v2.0.1</id>
+    <updated>2026-06-16T09:30:41Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/kaspanet/rusty-kaspa/releases/tag/v2.0.1"/>
+    <title>Mainnet Toccata Release - v2.0.1</title>
+    <content type="html">&lt;p&gt;This maintenance release builds on v2.0.0 with RPC and Wasm SDK improvements, operational tooling, and general node maintenance.&lt;/p&gt;
+&lt;h2&gt;Highlights&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Added new RPC support for Toccata seq-commit state and lane proofs.&lt;/li&gt;
+&lt;li&gt;Added wallet/core and Wasm notifications for SMT sync progress.&lt;/li&gt;
+&lt;li&gt;Added SMT database inspection tooling for operators and developers.&lt;/li&gt;
+&lt;li&gt;Improved transaction-generation tooling for user-lane workflows.&lt;/li&gt;
+&lt;li&gt;Node sync and error-reporting refinements.&lt;/li&gt;
+&lt;li&gt;Refined covenant binding handling across client and wallet components.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Upgrade Notes&lt;/h2&gt;
+&lt;p&gt;Mainnet operators are encouraged to upgrade. v2.0.1 can be used both as a drop-in update for v2.0.0 nodes and as the Toccata upgrade version for pre-Toccata 1.x nodes. For more background on the Toccata upgrade, see the v2.0.0 release notes or the &lt;a href=&quot;https://github.com/kaspanet/rusty-kaspa/blob/master/docs/toccata-guide.md&quot;&gt;Toccata Guide&lt;/a&gt;.&lt;/p&gt;</content>
+    <author>
+      <name>michaelsutton</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/6299204?s=60&amp;v=4"/>
+  </entry><entry>
+    <id>tag:github.com,2008:Repository/514979191/v2.0.0-patch1</id>
+    <updated>2026-06-09T10:06:52Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/kaspanet/rusty-kaspa/releases/tag/v2.0.0-patch1"/>
+    <title>v2.0.0-patch1</title>
+    <content type="html">&lt;p&gt;bound P2P reject reason handling (mainly to avoid large print)&lt;/p&gt;</content>
+    <author>
+      <name>michaelsutton</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/6299204?s=60&amp;v=4"/>
+  </entry><entry>
+    <id>tag:github.com,2008:Repository/514979191/v2.0.0-patch</id>
+    <updated>2026-06-09T10:06:52Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/kaspanet/rusty-kaspa/releases/tag/v2.0.0-patch"/>
+    <title>v2.0.0-patch</title>
+    <content type="html">&lt;p&gt;bound P2P reject reason handling (mainly to avoid large print)&lt;/p&gt;</content>
+    <author>
+      <name>michaelsutton</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/6299204?s=60&amp;v=4"/>
+  </entry>
+</feed>

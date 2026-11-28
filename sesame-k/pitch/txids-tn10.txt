@@ -1,0 +1,28 @@
+# SESAME-K: real Kaspa testnet-10 transactions (28/11/2026, plan B / proof)
+faucet  1000 KAS -> agent  3f92b6be64f60a686d254a9459caf59fa3dbd1ca7a5c6093f2bd6cf7c8e7582b  https://explorer-tn10.kaspa.org/txs/3f92b6be64f60a686d254a9459caf59fa3dbd1ca7a5c6093f2bd6cf7c8e7582b
+x402 pay 0.25 KAS (brief, verify timed out: indexer lag)  e87413f8644509d4fb5905d7a2447667288f1cb0564b41f552e743c1ee4b6184  payload "sk_f9aafe9e5611d1ba"  https://explorer-tn10.kaspa.org/txs/e87413f8644509d4fb5905d7a2447667288f1cb0564b41f552e743c1ee4b6184
+x402 pay 0.25 KAS (brief, full e2e OK, unlock 9.1 s)       75d4eb6ce8c78a07e817bb7c4c082b687b886b88bc1187f81524e67adbb4c53b  https://explorer-tn10.kaspa.org/txs/75d4eb6ce8c78a07e817bb7c4c082b687b886b88bc1187f81524e67adbb4c53b
+anchor SK1 + merkle root 2c3d4631bfd2f05766176792a05e2b7cb5bb8337f2f55e90347a09f8d76e4963  2c9fe0c2eb3fceda2950a8f007cd6fe7dcee1e0a00043f977c3fdfb8eec327f2  https://explorer-tn10.kaspa.org/txs/2c9fe0c2eb3fceda2950a8f007cd6fe7dcee1e0a00043f977c3fdfb8eec327f2
+# explorer URL pattern not yet confirmed in a browser
+# --- run of the hardened codebase (28/11/2026 ~11:52 UTC, KASPA_MODE=testnet ./run.sh killer-demo) ---
+x402 pay 0.25 KAS (brief, killer-demo e2e OK, unlock 6.1 s, total 7.7 s)  cca4f68d4ab02eef392cca8cc37153a2190e92015c5e1ad77cba8032ed4b1364  https://explorer-tn10.kaspa.org/txs/cca4f68d4ab02eef392cca8cc37153a2190e92015c5e1ad77cba8032ed4b1364
+anchor SK1 + merkle root 62872c24bb162c19c27c0d1685c9f82a4c337a68c1c58b28f485ff0357f0c26f (verify right after anchor: pending, 30 s later: MATCH on-chain; track record VALID; tamper demo VALID -> TAMPERED)  08ad45f1e516ceb42999e8ce12f9e2cfb912c5c6387a788d84f1e05fc20ccfce  https://explorer-tn10.kaspa.org/txs/08ad45f1e516ceb42999e8ce12f9e2cfb912c5c6387a788d84f1e05fc20ccfce
+# --- ./run.sh stage on testnet-10 (28/11/2026 1212 local, log: pitch/stage-run-1212.log) ---
+x402 pay 0.25 KAS (brief, stage)  2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5  https://explorer-tn10.kaspa.org/txs/2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5
+x402 pay 0.2 KAS (sentiment burst 1/3, stage)  40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0  https://explorer-tn10.kaspa.org/txs/40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0
+x402 pay 0.2 KAS (sentiment burst 2/3, stage)  5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1  https://explorer-tn10.kaspa.org/txs/5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1
+x402 pay 0.2 KAS (sentiment burst 3/3, stage)  9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5  https://explorer-tn10.kaspa.org/txs/9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5
+anchor SK1 + merkle root 244c76cd6563193eb1cdf928a8b52cc2e4589c056a488d74650d41a7fb67cb67 (stage)  10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f  https://explorer-tn10.kaspa.org/txs/10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
+# result: decision match=True, track record VALID, tamper demo TAMPERED
+
+# --- L2 token: SKC on Igra Galleon testnet (chain 38836) --- NOT DEPLOYED YET (blocked on gas)
+L2 address (deployer/agent)  0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b  https://explorer.galleon-testnet.igralabs.com/address/0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b
+faucet 0.1 iKAS (Igra faucet, 1 per address per day)  0x2bf890417bc0a18b1916a40c5e6dbec9f0ac98337e75473ceb0c62a013724fe3  https://explorer.galleon-testnet.igralabs.com/tx/0x2bf890417bc0a18b1916a40c5e6dbec9f0ac98337e75473ceb0c62a013724fe3
+# Igra min gas price 2000 gwei: deploy ~511k gas = ~1.03 iKAS; need ~1.5 iKAS total, faucet gives 0.1 max.
+
+# --- kaspa-x402 native (PAYMENT-SIGNATURE, client-signed tx, server broadcast, standard-native, TN10) ---
+x402 native pay 0.2 KAS /signal/orderbook (PAYMENT-SIGNATURE -> 200 + PAYMENT-RESPONSE)  d84172eef8f11c8029646192557a88ae38d134bb03d9c35746af49a7408dc17b  https://explorer-tn10.kaspa.org/txs/d84172eef8f11c8029646192557a88ae38d134bb03d9c35746af49a7408dc17b
+
+# --- multi-provider economy (./run.sh multi-provider, TN10): provider B whale-alerts (kaspa402) + provider A SESAME-K ---
+multi-provider: external whale alert 0.2 KAS (provider B, examples/provider_whales.py)  d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554  https://explorer-tn10.kaspa.org/txs/d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554
+multi-provider: internal brief 0.25 KAS (provider A, /v1/brief)  e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef  https://explorer-tn10.kaspa.org/txs/e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef

@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+httpx
+pytest
+# KASPA_MODE=testnet only (prebuilt wheel, no compile):
+kaspa==2.1.0
+mcp>=1.9,<2   # official SDK, FastMCP (v2 renamed it)

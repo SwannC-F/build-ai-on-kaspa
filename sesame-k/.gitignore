@@ -1,0 +1,16 @@
+.env
+.venv/
+.tmp/
+node/
+*.log
+*.db
+__pycache__/
+.pytest_cache/
+*.pid
+*.pyc
+drive-inbox/
+*.key
+*wallet*.json
+data/
+.env.*
+!.env.example

@@ -1,0 +1,92 @@
+######################################################################
+#  SESAME-K stage demo : Kaspa testnet-10 (reel) ; LLM rules
+######################################################################
+
+=== [  0.0 s] ETAPE 1/10 : preparation : solde, UTXO exacts, pre-split si besoin ===
+    solde agent : 999.0053 KAS, 6 UTXO(s)
+    UTXO exacts (sans monnaie rendue) : requis {0.25: 1, 0.2: 4}, presents {0.25: 0, 0.2: 3}
+    plan : il manque {0.25: 1, 0.2: 1} -> split des UTXO (python -m sesamek.chain split), evite les conflits de monnaie non confirmee
+    split : 5 UTXO exacts [0.2020352, 0.2520352] KAS
+    split envoye : ['654963279b3965e7633ecea1fbf447b722f56291dba6c4ee6af61a0e6fc23b34', 'd1cb2d8a362d8d98cbb75ce4a8f1638ccf7b57c129a2cba433a1ed023b218970', 'bd3a6db599fb130e59d41383bb74098e33877f7acc6afd1d88fc30f153f009b3', '77c7491c44111db9a3a2db9e168356ceac9a6a6406f2ac6845761afcfb72d90a']
+    split confirme en 15 s : 11 UTXO(s), exacts {0.25: 1, 0.2: 7}
+    -> etape terminee en 15.6 s
+    serveur demarre (testnet, LLM=rules)
+    mode serveur : REEL testnet-10 ; solde agent 998.7676 KAS
+
+=== [ 17.0 s] ETAPE 2/10 : 402 brut : l'agent demande /v1/brief sans payer ===
+    HTTP 402 Payment Required
+    en-tete payment-required-v2 : present
+    en-tete payment-required : present
+    corps : {"x402Version": 1, "network": "kaspa-testnet-10", "payTo": "kaspatest:qqrjwd0nngnalyxjma76gy2nfnzj6lv2y4umlx5ftvf4gd788tvvcquhzfcc3", "maxAmountRequired_sompi": "25000000", "request_id": "sk_d9676ce713d426ba", "resource": "/v1/brief"}
+    prix : 0.25 KAS ; le paiement doit porter le request_id dans le payload (anti-rejeu)
+    -> etape terminee en 0.0 s
+
+=== [ 17.0 s] ETAPE 3/10 : achat reel du brief (0,25 KAS) + verification on-chain ===
+    titre : ASEAN+3 agrees on initiative to explore crypto payments cooperation
+    paiement : 0.25 KAS  txid 2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5
+    lien     : https://explorer-tn10.kaspa.org/txs/2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5
+    verifie  : deblocage 6.1 s (paiement -> acces), total 7.6 s
+    -> etape terminee en 20.0 s
+
+=== [ 37.0 s] ETAPE 4/10 : decision de l'agent + explication ===
+    sentiment NEUTRAL (0.0) -> signal fusionne HOLD (confiance 0.3405) -> ordre papier HOLD (FUSED_HOLD)
+    explication : 0.5*momentum(-0.88, SMA5/20) + 0.35*sentiment(+0.00=score*confidence) + 0.15*onchain(+1.00) = -0.292; BUY > 0.3, SELL < -0.3 -> HOLD | reseau Kaspa: Sante du reseau degrade (46/100). Points faibles: cadence des blocs, puissance de calcul. Frais calme: priorite 100 sompi/gramme pour un plancher de 10
+    fournisseur LLM : rules
+    -> etape terminee en 0.0 s
+
+=== [ 37.0 s] ETAPE 5/10 : rafale : 3 appels payants /v1/sentiment (0,2 KAS chacun) ===
+    appel 1 : 0.20 KAS  txid 40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0  deblocage 6.3 s  total 6.4 s
+              https://explorer-tn10.kaspa.org/txs/40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0
+    appel 2 : 0.20 KAS  txid 5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1  deblocage 6.8 s  total 7.0 s
+              https://explorer-tn10.kaspa.org/txs/5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1
+    appel 3 : 0.20 KAS  txid 9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5  deblocage 6.9 s  total 7.0 s
+              https://explorer-tn10.kaspa.org/txs/9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5
+    3/3 appels payes en 20.4 s (moyenne 6.8 s)
+    -> etape terminee en 20.4 s
+
+=== [ 57.4 s] ETAPE 6/10 : ancrage de la racine Merkle des decisions (payload SK1) ===
+    racine 244c76cd6563193eb1cdf928a8b52cc2e4589c056a488d74650d41a7fb67cb67  (1 decision(s))
+    txid   10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
+    lien   https://explorer-tn10.kaspa.org/txs/10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
+    -> etape terminee en 0.2 s
+
+=== [ 57.6 s] ETAPE 7/10 : attente d'indexation de l'ancrage (jusqu'a 60 s) ===
+    [   1 s] en attente d'indexation (REST testnet en retard, normal)...
+    verification de la decision d_1795864396_1 : match=True (racine on-chain identique)
+    -> etape terminee en 4.9 s
+
+=== [ 62.5 s] ETAPE 8/10 : track record : verification contre la chaine ===
+    lot 1 : VALID  txid 10c9c30204f76d21...
+    resume : 1/1 lot(s) VALID, 1/1 decision(s) verifiee(s)
+    ==> TRACK RECORD : VALID
+    -> etape terminee en 1.0 s
+
+=== [ 63.5 s] ETAPE 9/10 : falsification : on modifie une decision (copie en memoire) ===
+    avant : VALID  ->  apres : TAMPERED  |  journal reel modifie : False
+    ==> TAMPERED (decision_log_differs_from_onchain_root) ; racine recalculee != racine on-chain
+    -> etape terminee en 1.2 s
+
+======================================================================
+RESUME
+======================================================================
+  x402 pay 0.25 KAS (brief, stage)
+    2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5
+    https://explorer-tn10.kaspa.org/txs/2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5
+  x402 pay 0.2 KAS (sentiment burst 1/3, stage)
+    40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0
+    https://explorer-tn10.kaspa.org/txs/40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0
+  x402 pay 0.2 KAS (sentiment burst 2/3, stage)
+    5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1
+    https://explorer-tn10.kaspa.org/txs/5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1
+  x402 pay 0.2 KAS (sentiment burst 3/3, stage)
+    9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5
+    https://explorer-tn10.kaspa.org/txs/9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5
+  anchor SK1 + merkle root 244c76cd6563193eb1cdf928a8b52cc2e4589c056a488d74650d41a7fb67cb67 (stage)
+    10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
+    https://explorer-tn10.kaspa.org/txs/10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
+  decision verifiee on-chain : True ; track record VALID : True ; falsification TAMPERED : True
+  KAS depenses (paiements + frais, hors split) : 0.8602 (plafond 5.0) ; solde final 997.9074 KAS
+  duree totale : 65 s
+  txids ajoutes a pitch/txids-tn10.txt
+[serveur arrete]
+rc=0
