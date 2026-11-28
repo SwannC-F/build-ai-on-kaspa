@@ -174,6 +174,7 @@ def http_get(url, timeout=12):
 
 def port_free(port=PORT) -> bool:
     s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)     # a just-stopped server leaves TIME_WAIT: not "busy"
     try:
         s.bind(("127.0.0.1", port))
         return True
@@ -311,6 +312,9 @@ def warmup(root: Path = ROOT) -> int:
         st, w = _req("GET", "/api/wallet")
         b0 = (w or {}).get("balance_kas", 0)
         out(f"solde agent avant : {b0:.4f} KAS")
+        if b0 < MIN_BALANCE_KAS:
+            out(f"solde insuffisant (< {MIN_BALANCE_KAS:g} KAS) : fais financer l'adresse agent (./run.sh preflight l'affiche) puis relance")
+            return 1
         t = time.time()
         st, r = _req("POST", "/api/agent/step", headers=adm, timeout=180)
         if st != 200 or not isinstance(r, dict):
@@ -343,7 +347,7 @@ def warmup(root: Path = ROOT) -> int:
         b1 = (w or {}).get("balance_kas", 0)
         for lab, tx in txids:
             out(f"  {lab} : {EXPL}{tx}")
-        out(f"depense : {b0 - b1:.4f} KAS ; solde {b1:.4f} KAS")
+        out(f"variation du solde : {b0 - b1:+.4f} KAS (indexeur en retard : peut inclure d autres mouvements) ; solde {b1:.4f} KAS")
         _append_txids(root, txids, valid)
         if valid:
             out("TRACK RECORD : VALID. L'onglet « Track record » le montrera directement sur scene.")

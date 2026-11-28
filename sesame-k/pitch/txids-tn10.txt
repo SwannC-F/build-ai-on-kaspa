@@ -26,3 +26,8 @@ x402 native pay 0.2 KAS /signal/orderbook (PAYMENT-SIGNATURE -> 200 + PAYMENT-RE
 # --- multi-provider economy (./run.sh multi-provider, TN10): provider B whale-alerts (kaspa402) + provider A SESAME-K ---
 multi-provider: external whale alert 0.2 KAS (provider B, examples/provider_whales.py)  d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554  https://explorer-tn10.kaspa.org/txs/d697e3905d462b2d949e75904ff03dfedb411a0d0d4f626cda15c607fe2bf554
 multi-provider: internal brief 0.25 KAS (provider A, /v1/brief)  e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef  https://explorer-tn10.kaspa.org/txs/e1bbd55dbae5ec628a67563e123af50d73fcf86512f1b4ad5c605a79e79ab4ef
+# --- ./run.sh warmup on testnet-10 (28/11/2026 14:12 local) ---
+warmup: paiement signal orderbook  f19ddd374fc2213635218f21f02f266a70295123c3348291e373dd08449db768  https://explorer-tn10.kaspa.org/txs/f19ddd374fc2213635218f21f02f266a70295123c3348291e373dd08449db768
+warmup: paiement signal volatility  97401c2e9e21507fbea4a11c9864ace996eccccf4bd24d52d225ffce66eaf59c  https://explorer-tn10.kaspa.org/txs/97401c2e9e21507fbea4a11c9864ace996eccccf4bd24d52d225ffce66eaf59c
+warmup: ancrage SK1  a0e5a19ac61196ccdb63600cc4b7d93cbd4431c32b547a61e10b7720678e19de  https://explorer-tn10.kaspa.org/txs/a0e5a19ac61196ccdb63600cc4b7d93cbd4431c32b547a61e10b7720678e19de
+# result: track record VALID
