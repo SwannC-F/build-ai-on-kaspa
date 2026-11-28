@@ -18,7 +18,10 @@ def test_root_agent_builds():
     os.environ["SESAMEK_URL"] = "none"
     from adk_agent.agent import root_agent
     assert root_agent.name == "sesame_k_trader"
-    assert root_agent.model == "gemini-2.5-flash"
+    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+        assert root_agent.model == "gemini-2.5-flash"
+    else:  # no key: local Ollama model class (adk_agent/ollama_llm.py)
+        assert root_agent.model.model.startswith("ollama/")
     assert "TESTNET-10" in root_agent.instruction and "PAPER" in root_agent.instruction
     assert len(root_agent.tools) == 1
 

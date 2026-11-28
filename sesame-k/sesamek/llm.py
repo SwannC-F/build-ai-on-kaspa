@@ -95,6 +95,8 @@ class LLM:
             f"Catalog and prices (KAS): {json.dumps(ctx['prices'])}. Signals: orderbook=volume imbalance, volatility=1m vol.\n"
             f"Budget left this hour: {ctx['budget_left_kas']} KAS. Ticker: {json.dumps(ctx['ticker'])}. "
             f"Open position qty: {ctx['position_qty']}.\n"
+            f"Economic gate (computed, binding): {json.dumps({n: {k: g[k] for k in ('decision', 'reason_code', 'ev_kas', 'cost_kas')} for n, g in ctx.get('econ', {}).items()})}. "
+            "You may only drop signals the gate marks BUY; you can never add one the gate marks SKIP, nor exceed the budget.\n"
             'Reply JSON only: {"buy": ["orderbook"|"volatility", ...], "reason": "one short sentence"}')
         text = await self._ask(prompt, True)
         if text:

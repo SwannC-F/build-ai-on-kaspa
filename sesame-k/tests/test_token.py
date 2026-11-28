@@ -38,3 +38,42 @@ def test_env_loader_only_l2_keys(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("KASPA_PRIVKEY=x\nL2_ADDRESS=0xabc\n")
     monkeypatch.setattr(C, "ROOT", tmp_path)
     assert C.load_env() == {"L2_ADDRESS": "0xabc"}
+
+
+def test_abi_has_provenance_fields():
+    names = {x.get("name") for x in C.compile_contract()["abi"]}
+    assert {"project", "repo", "kaspaAnchorTx", "setKaspaAnchor", "transferOwnership", "owner"} <= names
+    src = C.SRC.read_text()
+    assert "SwannC-F/build-ai-on-kaspa" in src and "GDG EPITA" in src
+
+
+def test_provenance_payload_roundtrip():
+    addr = "0xf16B4064f8B7Dbfa6461C75cceB625a02839CB7b"
+    h = C.keccak(b"runtime")
+    p = C.provenance_payload(C.CHAIN_ID, addr, h)
+    assert len(p) == 58 and p[:4] == b"SKC1" and p[4:6] == (38836).to_bytes(2, "big")
+    d = C.decode_provenance(p)
+    assert d == {"chain_id": 38836, "address": addr.lower(), "code_hash": h.hex()}
+
+
+def test_provenance_rejects_garbage():
+    import pytest
+    with pytest.raises(ValueError):
+        C.decode_provenance(b"SK1" + b"\0" * 55)
+    with pytest.raises(ValueError):
+        C.provenance_payload(38836, "0x" + "11" * 19, b"\0" * 32)
+
+
+def test_verify_request_build():
+    import json
+    addr = "0x" + "ab" * 20
+    url, data, files = C.verify_request(addr)
+    assert url == f"{C.EXPLORER}/api/v2/smart-contracts/{addr}/verification/via/standard-input"
+    assert data["compiler_version"].startswith("v0.8.20+commit.")
+    std = json.loads(files["files[0]"][1])
+    assert std["language"] == "Solidity" and std["settings"]["optimizer"] == {"enabled": True, "runs": 200}
+    assert std["sources"]["SignalCredit.sol"]["content"] == C.SRC.read_text()
+
+
+def test_new_flags():
+    assert D.parse_args(["--verify"]).verify and T.parse_args(["--provenance"]).provenance

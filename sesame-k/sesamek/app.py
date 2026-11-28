@@ -66,6 +66,16 @@ class SK:
         self.tr_lock = asyncio.Lock()      # single-flight: concurrent viewers share one verification
 
 
+def econ_state(sk):
+    """Aggregate of the economic gate over the recent decisions (the frugality proof shown on the site)."""
+    rows = [json.loads(d["json"]).get("econ") for d in sk.store.decisions(100)]
+    rows = [e for e in rows if e]
+    s = sk.s
+    return {"margin": s.econ_margin, "fee_kas": s.econ_fee_kas, "redundant_min": s.econ_redundant_min, "flat_vol": s.econ_flat_vol,
+            "n_buy": sum(e["n_buy"] for e in rows), "n_skip": sum(e["n_skip"] for e in rows),
+            "saved_kas": round(sum(e["saved_kas"] for e in rows), 6), "last": rows[0] if rows else None}
+
+
 def create_app(settings=None, chain=None, market=None, agent_client=None):
     s = settings or load_settings()
     sk = SK(s, chain, market)
@@ -134,7 +144,15 @@ def create_app(settings=None, chain=None, market=None, agent_client=None):
                 "decisions": [{**json.loads(d["json"]), "hash": d["hash"], "batch_id": d["batch_id"]}
                               for d in sk.store.decisions(20)],
                 "batches": [{**b, "url": s.explorer_tx(b["txid"])} for b in sk.store.batches(10)],
-                "events": len(sk.store.events)}
+                "events": len(sk.store.events), "econ": econ_state(sk)}
+
+    @app.get("/api/econ/preview/{name}")
+    async def econ_preview(name: str):
+        """Free, read-only: what the economic gate would decide right now for this paid signal."""
+        if name not in {**s.prices, **s.v1_prices}:
+            return JSONResponse({"error": "unknown_signal"}, status_code=404)
+        candles, _ = await sk.market.candles()
+        return sk.agent.gate(name, candles, {"price": candles[-1]["c"], "change_20": candles[-1]["c"] / candles[-21]["c"] - 1})
 
     @app.get("/api/stream")
     async def stream(request: Request, since: int = 0):

@@ -28,7 +28,24 @@ from google.adk.agents import LlmAgent  # noqa: E402
 from google.adk.tools.mcp_tool import McpToolset, StdioConnectionParams  # noqa: E402
 from mcp import StdioServerParameters  # noqa: E402
 
-MODEL = os.environ.get("SESAMEK_ADK_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = "gemini-2.5-flash"
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:1.5b")
+
+
+def select_model(environ=None):
+    """Returns (model, label). Gemini if a key is set, else the local Ollama model class. SESAMEK_ADK_MODEL overrides."""
+    env = os.environ if environ is None else environ
+    if env.get("SESAMEK_ADK_MODEL"):
+        return env["SESAMEK_ADK_MODEL"], f"override:{env['SESAMEK_ADK_MODEL']}"
+    if env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY"):
+        return GEMINI_MODEL, f"gemini:{GEMINI_MODEL}"
+    from .ollama_llm import OllamaLlm
+    return OllamaLlm(model=f"ollama/{OLLAMA_MODEL}", base_url=OLLAMA_URL), f"ollama:{OLLAMA_MODEL} (no Gemini key)"
+
+
+MODEL, MODEL_LABEL = select_model()
+print(f"[sesame-k adk] model = {MODEL_LABEL}", file=sys.stderr)
 
 INSTRUCTION = """\
 You are SESAME-K, a disciplined PAPER-trading agent on Kaspa TESTNET-10. You never trade real money
@@ -54,6 +71,13 @@ If a tool returns ok=false, report the error honestly and do not retry blindly. 
 or txids. wallet_status never shows a key; never ask for one.
 """
 
+SMALL_INSTRUCTION = """\
+You are SESAME-K, a PAPER trading agent (TESTNET-10, fake money). ALWAYS call a tool first, never guess.
+Prices/menu: get_price_menu. Budget: get_portfolio. Buy the brief: get_market_brief. Track record: get_track_record.
+After the tool result, answer in 2-3 short sentences using only its numbers.
+"""
+INSTRUCTION_USED = INSTRUCTION if isinstance(MODEL, str) else SMALL_INSTRUCTION
+
 sesame_k_mcp = McpToolset(
     connection_params=StdioConnectionParams(
         server_params=StdioServerParameters(
@@ -73,6 +97,6 @@ root_agent = LlmAgent(
     name="sesame_k_trader",
     model=MODEL,
     description="Paper-trading agent on Kaspa testnet-10 that buys paid signals via the SESAME-K MCP server.",
-    instruction=INSTRUCTION,
+    instruction=INSTRUCTION_USED,
     tools=[sesame_k_mcp],
 )

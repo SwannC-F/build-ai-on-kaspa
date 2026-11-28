@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-web | test | stop | clean
+# SESAME-K runner. Usage: ./run.sh setup | run-server | run-agent | demo [secs] | killer-demo | stage | stage-replay | site | trackrecord | frugal | measure-tx | mcp | hello | multi-provider | mcp-http | adk-demo | adk-live | adk-web | test | stop | clean
 set -euo pipefail
 cd "$(dirname "$0")"
 export TMPDIR="$PWD/.tmp"; mkdir -p "$TMPDIR"
@@ -62,6 +62,8 @@ print('explain  :',d['llm']['explanation'][:200])"
     D=$(curl -s "http://127.0.0.1:$PORT/api/decisions" | $PY -c "import sys,json;d=json.load(sys.stdin);print(d[0]['id'] if d else '')")
     [ -n "$D" ] && curl -s "http://127.0.0.1:$PORT/api/verify/$D" | cut -c1-240; echo
     echo "dashboard: http://127.0.0.1:$PORT/ (stopping now)";;
+  frugal)       # economic gate demo (mock, in-process): SKIP in a flat market, BUY in a volatile one, SKIP redundant/budget, all anchored
+    exec $PY scripts/frugal_demo.py;;
   stage)        # ONE-COMMAND STAGE DEMO on Kaspa testnet-10 (real payments, <5 KAS spent); falls back to stage-replay if testnet is unreachable
     rc=0; $PY scripts/stage_demo.py live || rc=$?
     if [ "$rc" -ne 0 ]; then echo; echo "!! stage live indisponible (code $rc) : repli automatique sur ./run.sh stage-replay"; ./run.sh stop >/dev/null 2>&1 || true; exec ./run.sh stage-replay; fi;;
@@ -90,6 +92,9 @@ import sys,json;d=json.load(sys.stdin);print(d.get('before'),'->',d.get('after')
     exec $PY -m sesamek.mcp_server --http --port "${MCP_PORT:-8765}";;
   adk-demo)     # Google ADK agent wired to the MCP server (skips the LLM turns if no GEMINI_API_KEY/GOOGLE_API_KEY)
     exec $PY -m adk_agent.run_demo;;
+  adk-live)     # REAL ADK run, 3 turns, real MCP tool calls (mock chain). Gemini if a key is set, else local Ollama. Trace in pitch/adk-trace-HHMM.log
+    export KASPA_MODE="${KASPA_MODE:-mock}"
+    exec $PY -m adk_agent.run_live;;
   adk-web)      # ADK dev UI, loopback only (ADK_PORT, default 8000). Needs a Gemini key to chat.
     exec .venv/bin/adk web --host 127.0.0.1 --port "${ADK_PORT:-8000}" .;;
   hello)        # kaspa402 quickstart: ~10-line paywalled app (mock) -> 402 -> pay -> 200, then stops

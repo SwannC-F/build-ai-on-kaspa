@@ -70,6 +70,10 @@ class Settings:
     collect_scale: float = 1.0              # multiplies collector intervals (tests/demo)
     min_conf: int = 0
     max_kas_per_hour: float = 20.0
+    econ_margin: float = 1.5                # BUY only if expected value > cost * margin (sesamek/econ.py)
+    econ_fee_kas: float = 0.002             # measured network fee of one payment, added to the signal price
+    econ_redundant_min: float = 3.0         # same signal bought less than this many minutes ago = redundant
+    econ_flat_vol: float = 0.0004           # 1m volatility below this = flat market, nothing to trade
     symbol: str = "KASUSDT"
     cycle_seconds: float = 25.0
     anchor_every: int = 3                   # auto-anchor merkle root every N decisions (0 = manual only)
@@ -150,6 +154,10 @@ def load_settings(env_path=None, environ=None) -> Settings:
     s.collect_scale = float(g("COLLECT_SCALE", 1.0))
     s.min_conf = int(g("MIN_CONF", 0))
     s.max_kas_per_hour = float(g("MAX_KAS_PER_HOUR", 20))
+    s.econ_margin = float(g("ECON_MARGIN", 1.5))
+    s.econ_fee_kas = float(g("ECON_FEE_KAS", 0.002))
+    s.econ_redundant_min = float(g("ECON_REDUNDANT_MIN", 3.0))
+    s.econ_flat_vol = float(g("ECON_FLAT_VOL", 0.0004))
     s.symbol = g("SYMBOL", s.symbol)
     s.cycle_seconds = float(g("CYCLE_SECONDS", 25))
     s.anchor_every = int(g("ANCHOR_EVERY", 3))

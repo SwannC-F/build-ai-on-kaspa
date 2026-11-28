@@ -10,6 +10,12 @@ contract SignalCredit {
     string public constant symbol = "SKC";
     uint8 public constant decimals = 18;
 
+    // Provenance: this is the SESAME-K project's token, not a lookalike.
+    string public constant project = "SESAME-K - GDG EPITA x Kaspa hackathon 2026-11-28";
+    string public constant repo = "github.com/SwannC-F/build-ai-on-kaspa";
+    /// Kaspa L1 (testnet-10) txid whose payload commits to this contract; set once by the owner.
+    bytes32 public kaspaAnchorTx;
+
     uint256 public totalSupply;
     address public owner;
     mapping(address => uint256) public balanceOf;
@@ -17,9 +23,26 @@ contract SignalCredit {
 
     event Transfer(address indexed from, address indexed to, uint256 value);
     event Approval(address indexed owner, address indexed spender, uint256 value);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
+    event KaspaAnchorSet(bytes32 indexed txid);
     event SignalBought(address indexed buyer, bytes32 indexed signalId, uint256 amount);
 
     constructor() { owner = msg.sender; }
+
+    function setKaspaAnchor(bytes32 txid) external {
+        require(msg.sender == owner, "owner only");
+        require(kaspaAnchorTx == bytes32(0), "anchor set");
+        require(txid != bytes32(0), "zero");
+        kaspaAnchorTx = txid;
+        emit KaspaAnchorSet(txid);
+    }
+
+    function transferOwnership(address newOwner) external {
+        require(msg.sender == owner, "owner only");
+        require(newOwner != address(0), "zero owner");
+        emit OwnershipTransferred(owner, newOwner);
+        owner = newOwner;
+    }
 
     /// Credit an agent after a signal was paid in KAS (kasTxid is logged for audit).
     function mint(address to, uint256 amount) external {

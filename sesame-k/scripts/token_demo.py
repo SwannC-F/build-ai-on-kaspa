@@ -2,6 +2,7 @@
 """SKC demo on Igra Galleon testnet: mint to the agent, transfer, buy a signal (burn). TESTNET ONLY.
 
   --status   read-only: supply + agent balance
+  --provenance  check L1 payload <-> L2 contract both ways, prints OURS: VERIFIED
   --run      mint 10 SKC to the agent, transfer 1 SKC, burn 1 SKC for signal 'brief';
              txids appended to pitch/txids-tn10.txt (section "L2 token")
 """
@@ -16,6 +17,7 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--status", action="store_true")
     p.add_argument("--run", action="store_true")
+    p.add_argument("--provenance", action="store_true")
     p.add_argument("--amount", type=float, default=10.0, help="SKC to mint")
     return p.parse_args(argv)
 
@@ -41,14 +43,39 @@ def status():
             "agentBalance": c.functions.balanceOf(a.address).call() / 1e18}
 
 
+def steps(w3, c, a, amount):
+    wei = int(amount * 1e18)
+    return [("mint", c.functions.mint(a.address, wei)),
+            ("transfer 1 SKC", c.functions.transfer(SERVER_SINK, int(1e18))),
+            ("buySignal brief (burn 1 SKC)", c.functions.buySignal(w3.keccak(text="brief"), int(1e18)))]
+
+
+def provenance():
+    import httpx
+    w3 = C.w3(); c, info = contract(w3)
+    addr = info["address"]
+    txid = c.functions.kaspaAnchorTx().call().hex()
+    code_hash = C.runtime_hash(w3, addr).hex()
+    r = httpx.get(f"{C.API_L1}/transactions/{txid}", timeout=30).json()
+    p = C.decode_provenance(bytes.fromhex(r["payload"]))
+    checks = {"L1 payload chain id": p["chain_id"] == C.CHAIN_ID,
+              "L1 payload -> our contract": p["address"].lower() == addr.lower(),
+              "L1 payload -> runtime code hash": p["code_hash"] == code_hash,
+              "L1 tx accepted": bool(r.get("is_accepted")),
+              "L2 kaspaAnchorTx -> that L1 tx": txid != "00" * 32,
+              "owner is our L2 key": c.functions.owner().call().lower() == C.acct().address.lower()}
+    for k, v in checks.items():
+        print(("ok   " if v else "FAIL ") + k)
+    print("OURS: VERIFIED" if all(checks.values()) else "OURS: NOT VERIFIED")
+    return all(checks.values())
+
+
 def run(amount):
     w3 = C.w3(); c, info = contract(w3); a = C.acct()
     wei = int(amount * 1e18); lines = ["# --- L2 token: SKC on Igra Galleon testnet (chain 38836) ---",
         f"contract {info['address']}  {C.EXPLORER}/address/{info['address']}",
         f"deploy {info['deploy_tx']}  {C.EXPLORER}/tx/{info['deploy_tx']}"]
-    for label, fn in [("mint", c.functions.mint(a.address, wei)),
-                      ("transfer 1 SKC", c.functions.transfer(SERVER_SINK, int(1e18))),
-                      ("buySignal brief (burn 1 SKC)", c.functions.buySignal(w3.keccak(text="brief"), int(1e18)))]:
+    for label, fn in steps(w3, c, a, amount):
         h = send(w3, a, fn); lines.append(f"{label} {h}  {C.EXPLORER}/tx/{h}"); print(lines[-1])
     with open(C.ROOT / "pitch" / "txids-tn10.txt", "a") as f:
         f.write("\n" + "\n".join(lines) + "\n")
@@ -59,6 +86,7 @@ def main(argv=None):
     a = parse_args(argv)
     if a.status: print(status())
     if a.run: run(a.amount)
+    if a.provenance: raise SystemExit(0 if provenance() else 1)
 
 
 if __name__ == "__main__":

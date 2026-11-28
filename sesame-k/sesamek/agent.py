@@ -5,9 +5,11 @@ import hashlib
 import time
 
 from . import anchor as A
+from . import econ
+from . import market as M
 from .config import SOMPI, guard_address
 from .intel import fusion
-from .server import route
+from .server import route, freshest_age_s, price_kas as srv_price_kas
 
 
 PENDING_RETRY_S = 60.0
@@ -26,6 +28,7 @@ class Agent:
         self.auto = False
         self._task = None
         self.n = 0
+        self.last_buy = {}                  # signal name -> time of the last purchase (redundancy check of the econ gate)
         self.lock = asyncio.Lock()
         self.buy_lock = asyncio.Lock()      # serializes budget check -> pay -> verify so concurrent buys cannot overspend
 
@@ -94,6 +97,24 @@ class Agent:
             self.sk.store.emit("paid_call", info)
             return r.json(), info
 
+    def gate(self, name, candles, tk, now=None, fresh_news=False):
+        """Economic gate for ONE paid signal (sesamek/econ.py). Free, read-only: used before every buy and by /api/econ/preview."""
+        sk, s = self.sk, self.sk.s
+        now = time.time() if now is None else now
+        vol = M.volatility(candles)["vol"]
+        left = max(0.0, s.max_kas_per_hour - sk.store.spent_last_hour() / SOMPI)
+        last = self.last_buy.get(name)
+        pos = sk.broker.position()
+        price = tk.get("price") if tk else candles[-1]["c"]
+        notional = econ.notional_kas(pos, price, getattr(sk.strategy, "size", 0.25))
+        return econ.evaluate(name, srv_price_kas(s, name, getattr(sk, "collectors", None)), vol=vol,
+                             conf=econ.confidence_prior(tk), notional=notional, budget_left_kas=left,
+                             age_s=None if last is None else now - last, fee_kas=s.econ_fee_kas, margin=s.econ_margin,
+                             redundant_min=s.econ_redundant_min, flat_vol=s.econ_flat_vol, fresh_news=fresh_news)
+
+    def _log_gate(self, g):
+        self.sk.store.emit("econ", {k: g[k] for k in ("signal", "decision", "reason_code", "ev_kas", "cost_kas", "message")})
+
     async def burst(self, n=5, name="orderbook"):
         out = []
         for _ in range(n):
@@ -117,20 +138,33 @@ class Agent:
             spent = sk.store.spent_last_hour() / SOMPI
             ctx = {"ticker": tk, "budget_left_kas": max(0.0, sk.s.max_kas_per_hour - spent),
                    "prices": sk.s.prices, "position_qty": sk.broker.qty}
+            ctx["econ"] = {n: self.gate(n, candles, tk) for n in sk.s.prices}          # numbers handed to the LLM
             names, why, prov = await sk.llm.choose(ctx)
-            signals, bought = {}, []
+            names = [n for n in names if n in sk.s.prices]
+            signals, bought, gates = {}, [], []
             for n in names:
+                g = self.gate(n, candles, tk)       # re-evaluated per signal: budget and redundancy move after each purchase
+                gates.append(g)
+                self._log_gate(g)
+                if g["decision"] != "BUY":
+                    continue
                 try:
                     sig, info = await self.buy(n)
                     signals[n] = sig["data"]
+                    self.last_buy[n] = time.time()
                     bought.append({"name": n, "request_id": info["request_id"], "txid": info["txid"], "sompi": info["sompi"]})
                 except Exception as e:
                     sk.store.emit("error", {"where": f"buy {n}", "msg": str(e)[:200]})
+            if prov != "rules":                     # an LLM may only override toward SKIP: record what it declined to buy
+                for n, g in ctx["econ"].items():
+                    if n not in names and g["decision"] == "BUY":
+                        gates.append({**g, "decision": "SKIP", "reason_code": "skip_llm",
+                                      "message": f"SKIP : {n} écarté par le LLM (gain attendu {econ.fr(g['ev_kas'])} KAS, coût {econ.fr(g['cost_kas'])} KAS)"})
             if sk.s.strategy == "fused":
                 await sk.collectors.ensure()
                 signals = {**signals, **sk.collectors.signals_for_strategy()}
             dec = sk.strategy.decide(candles, sk.broker.position(), signals)
-            return await self._finish(dec, price, bought, why, prov)
+            return await self._finish(dec, price, bought, why, prov, econ_block=econ.summarize(gates))
 
     async def brief_cycle(self):
         """Killer demo: buy /v1/brief (402 -> pay -> verify) -> fused signal + explanation -> paper rebalance -> log."""
@@ -138,7 +172,19 @@ class Agent:
             sk = self.sk
             t0 = time.time()
             await sk.collectors.ensure()
+            candles, _ = await sk.market.candles()
+            tk = M.ticker(candles)
+            age = freshest_age_s(sk.collectors)
+            g = self.gate("brief", candles, tk, fresh_news=age is not None and age < 600)
+            self._log_gate(g)
+            if g["decision"] != "BUY":
+                out = await self._finish({"action": "HOLD", "size_frac": 0.0, "reason_code": "ECON_SKIP", "features": {},
+                                          "explanation": g["message"]}, candles[-1]["c"], [], "econ gate: " + g["reason_code"],
+                                         "econ", econ_block=econ.summarize([g]))
+                out["total_ms"] = int((time.time() - t0) * 1000)
+                return out
             sig, info = await self.buy("brief")
+            self.last_buy["brief"] = time.time()
             brief = sig["data"]
             fs = brief["signal"]
             dec = fusion.to_decision(fs)
@@ -151,7 +197,7 @@ class Agent:
             price = (await sk.market.candles())[0][-1]["c"]       # same price feed as the rest of the paper broker
             bought = [{"name": "brief", "request_id": info["request_id"], "txid": info["txid"], "sompi": info["sompi"]}]
             out = await self._finish(dec, price, bought, "killer demo: buy the full brief", "demo",
-                                     expl=brief.get("explanation"))
+                                     expl=brief.get("explanation"), econ_block=econ.summarize([g]))
             out["brief_summary"] = {"sentiment": brief["sentiment"]["label"], "score": brief["sentiment"]["score"],
                                     "confidence_sentiment": brief["sentiment"].get("confidence"),
                                     "effective_sentiment": fs["components"]["sentiment"],     # score * confidence, what fusion uses
@@ -163,7 +209,7 @@ class Agent:
                                      "url": info["url"], "action": dec["action"], **out["brief_summary"]})
             return out
 
-    async def _finish(self, dec, price, bought, why, prov, expl=None):
+    async def _finish(self, dec, price, bought, why, prov, expl=None, econ_block=None):
         if True:
             sk = self.sk
             sk.broker.execute(dec["action"], dec["size_frac"], price)
@@ -178,6 +224,8 @@ class Agent:
                         "features": dec["features"], "signals_bought": bought,
                         "llm": {"choose_provider": prov, "choose_reason": why, "explain_provider": eprov,
                                 "explanation": expl}}
+            if econ_block is not None:          # part of the hashed decision: a SKIP is anchored like a BUY
+                decision["econ"] = econ_block
             h = A.decision_hash(decision)
             sk.store.add_decision(did, decision["ts"], A.canonical(decision), h)
             snap = sk.broker.mark(decision["ts"], price, price)   # KASUSDT: KAS price in USD = price
@@ -188,7 +236,7 @@ class Agent:
                     await anchor_root(sk)
                 except Exception as e:
                     sk.store.emit("error", {"where": "anchor", "msg": str(e)[:200]})
-            return {"decision": decision, "hash": h, "pnl": snap}
+            return {"decision": decision, "hash": h, "pnl": snap, "econ": econ_block}
 
     async def _loop(self):
         while self.auto:

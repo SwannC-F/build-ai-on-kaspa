@@ -214,12 +214,19 @@ const kasOf = s => fmt(Number(s) / 1e8, 4);
 function signalsHtml(list) {
   return (list || []).length ? `<ul class="small">${list.map(b => `<li><b>${esc(b.name)}</b> · ${kasOf(b.sompi)} KAS · tx ${txLink(b.txid, null)}</li>`).join("")}</ul>` : "";
 }
+const ECON_LBL = {skip_ev_below_cost: "gain < coût", skip_redundant: "redondant", skip_budget: "budget", skip_flat_market: "marché plat", skip_llm: "écarté par le LLM"};
+function econBadge(e) {
+  if (!e || !e.verdict || e.verdict === "NONE") return "";
+  const g = (e.gates || []).find(x => x.decision === "SKIP") || (e.gates || [])[0] || {}, buy = e.verdict === "BUY";
+  return `<span class="vbadge ${buy ? "VALID" : "PENDING"}" title="${esc(e.message || "")}">${buy ? "BUY" : "SKIP"}</span> <span class="small mut">${esc(buy ? (g.message || "") : (ECON_LBL[g.reason_code] || g.reason_code || "") + " · " + (g.message || ""))}</span><br>`;
+}
 function decisionCard(r, title) {
   const d = r.decision || {}, l = d.llm || {}, p = r.pay, bs = r.brief_summary;
   return `<div class="rcard"><h4>${esc(title)}</h4>
     <p><b class="${d.action === "BUY" ? "ok" : d.action === "SELL" ? "bad" : "mut"}">${esc(d.action)}</b> @ ${fmt(d.price, 5)} <span class="mut">(raison : ${esc(d.reason_code)})</span></p>
     ${bs ? `<p class="small">Titre : <i>${esc(bs.headline)}</i><br>Sentiment ${esc(bs.sentiment)} (${fmt(bs.score, 2)}) &rarr; signal fusionné ${esc(bs.signal)} (confiance ${fmt(bs.confidence, 2)})</p>` : ""}
     ${p ? `<p class="small">402 &rarr; payé <b>${kasOf(p.sompi)} KAS</b> · tx ${txLink(p.txid, p.url)}<br>latence paiement &rarr; accès : <b>${fmt(p.unlock_ms)} ms</b>${p.challenge_ms !== undefined ? ` (402 en ${fmt(p.challenge_ms)} ms, paiement en ${fmt(p.pay_ms)} ms)` : ""} · total ${fmt(r.total_ms)} ms</p>` : ""}
+    ${econBadge(d.econ)}
     ${p ? "" : (d.signals_bought || []).length ? '<p class="small mut">Signaux achetés :</p>' + signalsHtml(d.signals_bought) : '<p class="small mut">Aucun signal payant acheté ce cycle.</p>'}
     <p class="small">${esc(l.explanation || "")}</p>
     ${r.pnl ? `<p class="small mut">Équité ${fmt(r.pnl.equity, 2)} · PnL brut ${fmt(r.pnl.pnl_gross, 2)} · net ${fmt(r.pnl.pnl_net, 2)} USDT (papier)</p>` : ""}</div>`;
@@ -278,8 +285,10 @@ async function loadAgent() {
     const n = (s.data.decisions || []).length, ps = s.data.pnl || {};
     $("aAutoSt").textContent = `${n} décision(s) · équité ${fmt(ps.equity, 2)} · PnL brut ${fmt(ps.pnl_gross, 2)} / net ${fmt(ps.pnl_net, 2)} USDT${AUTO ? " · auto en marche" : ""}`;
     $("aCurve").innerHTML = curveSvg(s.data.curve);
+    const ec = s.data.econ;
+    if (ec && ec.n_buy + ec.n_skip) $("aAutoSt").textContent += ` · achats ${ec.n_buy} / refus ${ec.n_skip} (${fmt(ec.saved_kas, 3)} KAS économisés)`;
     $("aDec").innerHTML = (s.data.decisions || []).slice(0, 8).map(d => `<div class="small" style="border-top:1px solid var(--line);padding:5px 0"><b class="${d.action === "BUY" ? "ok" : d.action === "SELL" ? "bad" : "mut"}">${esc(d.action)}</b> @ ${fmt(d.price, 5)} · <span class="mut">${esc(d.reason_code)}</span> · ${esc(d.llm?.explanation || "")}
-      <br><button class="alt" data-verify="${esc(d.id)}">Vérifier</button> <span class="small">${d.batch_id ? "lot #" + esc(d.batch_id) : "local, pas encore ancré"}</span></div>`).join("") || "Aucune décision."; }
+      <br>${econBadge(d.econ)}<button class="alt" data-verify="${esc(d.id)}">Vérifier</button> <span class="small">${d.batch_id ? "lot #" + esc(d.batch_id) : "local, pas encore ancré"}</span></div>`).join("") || "Aucune décision."; }
   const g = i.ok ? i.data : null;
   $("mcpSt").innerHTML = g?.mcp ? `${g.mcp.tools} outils · transport ${esc(g.mcp.transport)} · <code>${esc(g.mcp.command)}</code>` : "Statut indisponible (endpoint /api/integrations optionnel). Lancer <code>./run.sh mcp</code>.";
   $("adkSt").innerHTML = g?.adk ? `agent ${esc(g.adk.agent)} · modèle ${esc(g.adk.model)} · clé Gemini ${g.adk.key_present ? "présente" : "absente"} · <code>${esc(g.adk.command)}</code>` : "Statut indisponible. Lancer <code>./run.sh adk-demo</code>.";

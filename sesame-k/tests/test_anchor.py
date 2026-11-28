@@ -28,7 +28,7 @@ def test_anchor_payload_is_35_bytes():
 
 def test_end_to_end_cycle_anchor_verify(run):
     async def go():
-        sk, c = make(CYCLE_SECONDS=1)
+        sk, c = make(CYCLE_SECONDS=1, ECON_REDUNDANT_MIN=0, ECON_MARGIN=0)     # back-to-back cycles: econ gate must not skip (tested in test_econ.py)
         for _ in range(3):
             r = await sk.agent.cycle()
         assert len(sk.store.decisions()) == 3 and len(sk.store.payments()) >= 3

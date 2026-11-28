@@ -208,7 +208,10 @@ def create_server(backend: Backend | None = None, *, host: str = "127.0.0.1", po
     async def run_trading_step() -> dict[str, Any]:
         """Run ONE agent cycle: read the free ticker, let the LLM/rules choose which paid signals to buy within budget,
         pay for them, decide BUY/SELL/HOLD, execute a PAPER trade and log the hashed decision. Spends KAS.
-        Returns the decision (with its id, usable in verify_decision), hash and paper PnL."""
+        Before every paid buy an economic gate compares expected value to price + fee (x1.5 margin) and the hourly budget;
+        the output has an `econ` block (verdict BUY/SKIP/NONE, reason codes skip_ev_below_cost / skip_redundant / skip_budget /
+        skip_flat_market, numbers, French message). Skipped buys are hashed into the decision too.
+        Returns the decision (with its id, usable in verify_decision), hash, paper PnL and econ."""
         b = await be()
         if (g := b.spend_guard()):
             return {"ok": False, **g}

@@ -204,6 +204,12 @@ def flow(mode):
                                    "maxAmountRequired_sompi": acc.get("maxAmountRequired"), "request_id": (acc.get("extra") or {}).get("request_id"),
                                    "resource": acc.get("resource")}, ensure_ascii=False))
     out(f"    prix : {int(acc.get('maxAmountRequired', 0)) / 1e8:.2f} KAS ; le paiement doit porter le request_id dans le payload (anti-rejeu)")
+    try:   # economic gate, read-only: the agent refuses a signal that is not worth its price (SKIP is anchored too)
+        stg, eg = jget("/api/econ/preview/orderbook")
+        if stg == 200:
+            out(f"    garde-fou économique (signal orderbook) : {eg['message']}")
+    except Exception:
+        pass
     done()
 
     step("achat reel du brief (0,25 KAS) + verification on-chain" if live else "achat du brief (0,25 KAS, chaine simulee) + verification")
