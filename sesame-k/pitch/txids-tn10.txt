@@ -7,3 +7,10 @@ anchor SK1 + merkle root 2c3d4631bfd2f05766176792a05e2b7cb5bb8337f2f55e90347a09f
 # --- run of the hardened codebase (28/11/2026 ~11:52 UTC, KASPA_MODE=testnet ./run.sh killer-demo) ---
 x402 pay 0.25 KAS (brief, killer-demo e2e OK, unlock 6.1 s, total 7.7 s)  cca4f68d4ab02eef392cca8cc37153a2190e92015c5e1ad77cba8032ed4b1364  https://explorer-tn10.kaspa.org/txs/cca4f68d4ab02eef392cca8cc37153a2190e92015c5e1ad77cba8032ed4b1364
 anchor SK1 + merkle root 62872c24bb162c19c27c0d1685c9f82a4c337a68c1c58b28f485ff0357f0c26f (verify right after anchor: pending, 30 s later: MATCH on-chain; track record VALID; tamper demo VALID -> TAMPERED)  08ad45f1e516ceb42999e8ce12f9e2cfb912c5c6387a788d84f1e05fc20ccfce  https://explorer-tn10.kaspa.org/txs/08ad45f1e516ceb42999e8ce12f9e2cfb912c5c6387a788d84f1e05fc20ccfce
+# --- ./run.sh stage on testnet-10 (28/11/2026 1212 local, log: pitch/stage-run-1212.log) ---
+x402 pay 0.25 KAS (brief, stage)  2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5  https://explorer-tn10.kaspa.org/txs/2d2d8286c15ca802514cf4162f7c95bdbf2ca427539b0652fa6c30b32721b1f5
+x402 pay 0.2 KAS (sentiment burst 1/3, stage)  40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0  https://explorer-tn10.kaspa.org/txs/40599685baae852be50365bbc6e62e7ac43164948602beefc8242af82a927fa0
+x402 pay 0.2 KAS (sentiment burst 2/3, stage)  5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1  https://explorer-tn10.kaspa.org/txs/5151dc8ebb76d36830435f7ad5be3a3f4c5b54c237065dc36f97453a7da9d8c1
+x402 pay 0.2 KAS (sentiment burst 3/3, stage)  9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5  https://explorer-tn10.kaspa.org/txs/9e41cae37ab9d404dd7b4e2ee71f73d4e46a8fa0ccb220483844f9a0c25731d5
+anchor SK1 + merkle root 244c76cd6563193eb1cdf928a8b52cc2e4589c056a488d74650d41a7fb67cb67 (stage)  10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f  https://explorer-tn10.kaspa.org/txs/10c9c30204f76d21971d213de2b49c8e89923521ea03acdff1075a1e459def7f
+# result: decision match=True, track record VALID, tamper demo TAMPERED

@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SESAME-K — Pitch Deck (Build AI on Kaspa)</title>
+  <title>SESAME-K — Pitch Deck V2 (Build AI on Kaspa)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #080C12; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; color: #e2e8f0; }
     main { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
     img { max-width: 100vw; max-height: 100vh; object-fit: contain; display: block; user-select: none; }
-    .hud { position: fixed; bottom: 14px; right: 18px; font-size: 12px; color: rgba(226,232,240,0.6); background: rgba(8,12,18,0.78); padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(73,234,203,0.28); }
-    .notes { position: fixed; left: 24px; right: 24px; bottom: 52px; max-width: 960px; margin: 0 auto; background: rgba(8,12,18,0.92); border: 1px solid rgba(73,234,203,0.45); border-radius: 12px; padding: 14px 18px; font-size: 14px; line-height: 1.45; color: #f1f5f9; display: none; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
+    .hud { position: fixed; bottom: 14px; right: 18px; font-size: 12px; color: rgba(226,232,240,0.65); background: rgba(8,12,18,0.8); padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(73,234,203,0.3); }
+    .notes { position: fixed; left: 24px; right: 24px; bottom: 52px; max-width: 980px; margin: 0 auto; background: rgba(8,12,18,0.94); border: 1px solid rgba(73,234,203,0.5); border-radius: 12px; padding: 14px 18px; font-size: 14px; line-height: 1.45; color: #f1f5f9; display: none; box-shadow: 0 12px 40px rgba(0,0,0,0.65); }
     .notes.open { display: block; }
     .notes strong { color: #49EACB; }
   </style>
@@ -23,27 +23,27 @@
     const slides = [
       {
         src: "01-hero-cover.jpg",
-        note: "<strong>0:00–0:20 · Cover</strong> — Voici SESAME-K : un agent de trading IA qui achète chaque signal de marché en KAS via HTTP 402 sur Kaspa Testnet-10 et ancre ses décisions sur la chaîne."
+        note: "<strong>0:00–0:20 · Cover</strong> — Voici SESAME-K : un agent de trading IA qui paie chaque signal de marché en KAS via HTTP 402 sur Kaspa Testnet-10 et ancre ses décisions sur la chaîne."
       },
       {
         src: "02-why-kaspa-x402.jpg",
-        note: "<strong>0:20–0:50 · Problème & Solution</strong> — Un agent IA ne signe pas d'abonnement API. HTTP 402 Payment Required + Kaspa (10 BPS, frais minimes, payload natif) rend le paiement à l'appel viable. Montrer curl /signal/orderbook -> 402 JSON + request_id."
+        note: "<strong>0:20–0:50 · Problème & Solution</strong> — Un agent IA n'a pas de carte bancaire ni d'abonnement API. HTTP 402 + Kaspa (10 BPS, ~0,002 KAS frais, payload natif) rend le paiement à l'appel réel. Terminal : curl /signal/orderbook -> 402 JSON (0,20 KAS + request_id)."
       },
       {
         src: "03-architecture-x402.jpg",
-        note: "<strong>0:50–1:10 · Boucle x402</strong> — 402 (request_id) -> paiement TN10 (payload=request_id) -> vérif on-chain -> signal 200 -> fusion + explication Gemini -> ancrage Merkle SK1+SHA-256."
+        note: "<strong>0:50–1:10 · Google ADK + MCP + Kaspa</strong> — Agent Google ADK + 10 outils MCP -> GET /v1/brief -> 402 (0,25 KAS) -> TX TN10 (payload=request_id) -> Intel (5 RSS + 5 CEX + chaîne + Gemini) -> Ancrage SK1 (Merkle -> VALID / TAMPERED)."
       },
       {
         src: "04-live-demo-killer-flow.jpg",
-        note: "<strong>1:10–2:10 · Démo live 90s</strong> — Cliquer Brief (0,25 KAS) : titre frais -> 402 -> paiement -> fusion (0,50 mom + 0,35 sent + 0,15 on-chain) -> ordre papier -> Anchor audit root -> Vérifier le hash (MATCH). Badge orange MOCK dit ouvertement si hors TN10 réel."
+        note: "<strong>1:10–2:25 · Démo live 90s sur /site/</strong> — Agent IA : Démo killer (brief 0,25 KAS) -> fusion 0,50/0,35/0,15 -> Ancrer la racine -> Vérifier (MATCH). Onglet Track record : lot VALID puis Démo de falsification -> TAMPERED. Mode Auto : PnL brut vs net."
       },
       {
         src: "05-intel-layer-honesty.jpg",
-        note: "<strong>2:10–2:40 · Marché x402 & Honnêteté</strong> — Endpoints payants /v1/sentiment (0,2 KAS), /v1/brief (0,25 KAS), /signal/orderbook (0,20 KAS). Paper only, Testnet-10 only, backtest momentum-only sans lookahead bias, 148 tests pytest au vert."
+        note: "<strong>2:25–2:45 · Marché x402 KIP-9 & Honnêteté</strong> — Mesuré en live sur TN10 : la masse de stockage KIP-9 impose ~0,15 KAS min -> prix calibrés 0,20 / 0,25 / 0,30 KAS (~0,002 KAS frais). TXs réelles TN10 prouvées (cca4f68d… & 08ad45f1…), Paper/TN10 only, 286 tests verts."
       },
       {
         src: "06-track-record-roadmap.jpg",
-        note: "<strong>2:40–3:00 · Track Record & Roadmap</strong> — Personne ne peut antidater un trade. SESAME se branche sur Strategy (sesame_bridge.py). Demain : marketplace x402 multi-fournisseurs, mainnet seulement après audit."
+        note: "<strong>2:45–3:00 · Track Record & Roadmap</strong> — SESAME se branche via sesame_bridge.py. Demain : marketplace x402 multi-fournisseurs, appels sub-cent via covenants Toccata (au conditionnel), mainnet uniquement après audit."
       }
     ];
     let i = 0;

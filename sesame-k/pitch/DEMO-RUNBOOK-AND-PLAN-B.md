@@ -14,6 +14,11 @@ KASPA_MODE=testnet ./run.sh run-server
 
 # 4. One-shot headless Killer Demo (< 3 s)
 ./run.sh killer-demo
+
+# 5. STAGE DEMO (real testnet-10, ~65 s, ~1 KAS, falls back automatically to the replay)
+./run.sh stage
+# Plan B: recorded real proofs + same flow in mock, REPLAY / MOCK banner
+./run.sh stage-replay
 ```
 
 ## Live Stage Flow (90 s inside the 3-min pitch)
@@ -35,6 +40,7 @@ KASPA_MODE=testnet ./run.sh run-server
 ## Plan B Checklist (Record & Drop Into This Folder Before Pitch)
 
 - [ ] 60 s screen recording of a clean live run (`demo-backup-60s.mp4`)
+- [x] Real full run logged: pitch/stage-run-1212.log (5 txids in txids-tn10.txt)
 - [ ] 3 verified Kaspa Testnet-10 txids (payment + brief + anchor) saved in `txids-tn10.txt` with explorer URLs
 - [ ] Screenshot of green `Verify -> MATCH` + dashboard equity curve (`verify-match.png`)
 - [ ] If Wi-Fi / TN10 drops on stage: run `KASPA_MODE=mock ./run.sh run-server`, state honestly that the orange **MOCK** badge is active (exact same 402 verification & anchor code path)
