@@ -51,3 +51,14 @@ agent buy 2 within mandate, orderbook 0.2 KAS  e1bb71c191415cf78cf0d2e6e58a9dee6
 SWEEP 1.6 KAS agent -> vault (agent key, payload SKV2+hash)  7a8077b46da068cc290884c1fa9865113b0b68c71db5cdaa98337f03be7615b1  https://explorer-tn10.kaspa.org/txs/7a8077b46da068cc290884c1fa9865113b0b68c71db5cdaa98337f03be7615b1
 REVOKE kill switch, payload SKV0+hash (first attempt failed locally: 0.2 KAS output = storage-mass fee > MAX_FEE; re-sent with 1 KAS; agent already refused buys from the local flag)  cf27584b202c19826638792d83eba44afcf0345f3d7cbadbd758969080ea47fe  https://explorer-tn10.kaspa.org/txs/cf27584b202c19826638792d83eba44afcf0345f3d7cbadbd758969080ea47fe
 # result: after revoke a buy is refused (revoked); status: MANDAT VÉRIFIÉ, revoke on-chain OK
+# 2026-11-28 15:27 proof video (real testnet-10 run)
+proof-video brief  f97e0c6f1cba45b5f381c9dc4a02b1c8c0ebee9154af627215fb7ba307e7b000  https://explorer-tn10.kaspa.org/txs/f97e0c6f1cba45b5f381c9dc4a02b1c8c0ebee9154af627215fb7ba307e7b000
+proof-video agent_step  6d476454b75adcdb35c24e3c23adf80c9e1c34d7b71dea6c39264615bb0647ca  https://explorer-tn10.kaspa.org/txs/6d476454b75adcdb35c24e3c23adf80c9e1c34d7b71dea6c39264615bb0647ca
+# 2026-11-28 15:41 proof video (real testnet-10 run)
+proof-video brief  d42fb15eee0b43f30f82397f428761e305729cc53ca71ef0dd8f08d81a8f24dd  https://explorer-tn10.kaspa.org/txs/d42fb15eee0b43f30f82397f428761e305729cc53ca71ef0dd8f08d81a8f24dd
+proof-video agent_step  a549599843d5da1efaca5a32d590b359754c352c16ffd846f492c939a976574c  https://explorer-tn10.kaspa.org/txs/a549599843d5da1efaca5a32d590b359754c352c16ffd846f492c939a976574c
+proof-video anchor  dffbe4d276b791b76d22bcaf573acc239378628e0ee1f05a312a23cc80238727  https://explorer-tn10.kaspa.org/txs/dffbe4d276b791b76d22bcaf573acc239378628e0ee1f05a312a23cc80238727
+# 2026-11-28 15:51 proof video (real testnet-10 run)
+proof-video brief  5b85c975103985b6b2ae513603c9ced9ada970cd1fbfa63e25e76b4c1e937cde  https://explorer-tn10.kaspa.org/txs/5b85c975103985b6b2ae513603c9ced9ada970cd1fbfa63e25e76b4c1e937cde
+proof-video agent_step  e45a01688a8352d7bb652e3c48a533374a9c660a68e7c052e97bebfd26b27b3d  https://explorer-tn10.kaspa.org/txs/e45a01688a8352d7bb652e3c48a533374a9c660a68e7c052e97bebfd26b27b3d
+proof-video anchor  6defc367d0e5345f0e0122a68d6823bbdbdde26e25cc519173f145bae52da8eb  https://explorer-tn10.kaspa.org/txs/6defc367d0e5345f0e0122a68d6823bbdbdde26e25cc519173f145bae52da8eb

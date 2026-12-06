@@ -1,0 +1,20 @@
+[15:39:15] server up on http://127.0.0.1:8414 (testnet, throwaway DB)
+[15:39:15] mode: {"mode": "real", "network": "kaspa-testnet-10"}
+[15:39:16] recording started
+[15:39:24] network tab: DAA=- bps=- source=connexion Kaspa...
+[15:40:14] brief purchase done=True txid=d42fb15eee0b43f30f82397f428761e305729cc53ca71ef0dd8f08d81a8f24dd
+[15:40:33] agent step out: "Étape de l'agent\n\nHOLD @ 0,11729 (raison : NO_CROSS)\n\nBUY ACHAT : gain attendu 2,20 KAS > coût 0,20 KAS x0,0 (vol 0,16 %, confiance 0,71, budget restant 20,00 K" txid=a549599843d5da1efaca5a32d590b359754c352c16ffd846f492c939a976574c
+[15:40:40] anchor txid=dffbe4d276b791b76d22bcaf573acc239378628e0ee1f05a312a23cc80238727
+[15:41:11] indexation wait 31s done=True
+[15:41:14] verify VALID visible=True
+[15:41:15] tamper out: 'Trade d_1795876832_1 modifié en mémoire ({"action":"SELL","price":0.185934}) : VALID → TAMPERED\nLe vrai journal n\'est pas modifié (confirmé).'
+[15:41:22] explorer accepted on-chain visible=True
+[15:41:32] recorded 861 raw frames, output duration 79.4s, wall 135s
+[15:41:32] 1588 output frames at 20 fps
+[15:41:49] video written /home/mikael/Documents/build-ai-on-kaspa/sesame-k/pitch/SESAME-K-proof-real-testnet.webm (7.9 MB, ~79s)
+[15:41:49] CDP reader stopped: WebSocketConnectionClosedException Connection to remote host was lost.
+
+# 2026-11-28 15:41 proof video (real testnet-10 run)
+proof-video brief  d42fb15eee0b43f30f82397f428761e305729cc53ca71ef0dd8f08d81a8f24dd  https://explorer-tn10.kaspa.org/txs/d42fb15eee0b43f30f82397f428761e305729cc53ca71ef0dd8f08d81a8f24dd
+proof-video agent_step  a549599843d5da1efaca5a32d590b359754c352c16ffd846f492c939a976574c  https://explorer-tn10.kaspa.org/txs/a549599843d5da1efaca5a32d590b359754c352c16ffd846f492c939a976574c
+proof-video anchor  dffbe4d276b791b76d22bcaf573acc239378628e0ee1f05a312a23cc80238727  https://explorer-tn10.kaspa.org/txs/dffbe4d276b791b76d22bcaf573acc239378628e0ee1f05a312a23cc80238727
